@@ -377,7 +377,8 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
             target: this.containerEl,
             props: {
                 context: this.context,
-                monster: this.monster,
+                kind: "monster",
+                source: this.monster,
                 statblock: this.layout.blocks,
                 layout: this.layout,
                 plugin: this.plugin,
@@ -420,7 +421,7 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
                     if (extensionNames.includes(creature.name)) {
                         this.monster = copy(creature);
                         this.monster = await this.build();
-                        this.$ui.$set({ monster: this.monster });
+                        this.$ui.$set({ source: this.monster });
                     }
                 }
             )

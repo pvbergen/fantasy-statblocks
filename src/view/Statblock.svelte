@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Monster } from "index";
+    import type { Item, Monster } from "index";
     import {
         debounce,
         ExtraButtonComponent,
@@ -18,6 +18,8 @@
     } from "svelte";
     import { type Writable, writable } from "svelte/store";
     import type StatBlockRenderer from "./statblock";
+    import type ItemBlockRenderer from "./itemblock";
+    import { ITEM_STORE_CONTEXT, type SourceVariable } from "./ui/source";
 
     import Bar from "./ui/Bar.svelte";
     import ColumnContainer from "./ui/ColumnContainer.svelte";
@@ -25,43 +27,50 @@
 
     const dispatch = createEventDispatcher();
 
-    export let monster: Partial<Monster>;
+    /** What is rendered: a monster (statblock) or an item (itemblock). */
+    export let kind: SourceVariable = "monster";
+    export let source: Partial<Monster | Item>;
     export let context: string;
     export let plugin: StatBlockPlugin;
     export let statblock: StatblockItem[];
-    export let renderer: StatBlockRenderer;
+    export let renderer: StatBlockRenderer | ItemBlockRenderer;
     export let layout: Layout;
     export let canSave: boolean = true;
     export let icons = true;
 
-    const monsterStore = writable(monster);
-    $: $monsterStore = monster;
+    const sourceStore = writable(source);
+    $: $sourceStore = source;
     const maxColumns =
-        !isNaN(Number(monster.columns ?? layout.columns)) &&
-        Number(monster.columns ?? layout.columns) > 0
-            ? Number(monster.columns ?? layout.columns)
+        !isNaN(Number(source.columns ?? layout.columns)) &&
+        Number(source.columns ?? layout.columns) > 0
+            ? Number(source.columns ?? layout.columns)
             : 2;
 
-    const monsterColumnWidth = Number(
-        `${monster.columnWidth}`.replace(/\D/g, "")
+    const sourceColumnWidth = Number(
+        `${source.columnWidth}`.replace(/\D/g, "")
     );
     const columnWidth =
-        !isNaN(monsterColumnWidth ?? layout.columnWidth) &&
-        (monsterColumnWidth ?? layout.columnWidth) > 0
-            ? monsterColumnWidth
+        !isNaN(sourceColumnWidth ?? layout.columnWidth) &&
+        (sourceColumnWidth ?? layout.columnWidth) > 0
+            ? sourceColumnWidth
             : 400;
 
     const canDice =
-        plugin.canUseDiceRoller && (monster.dice ?? plugin.settings.useDice);
-    const canRender = monster.render ?? plugin.settings.renderDice;
+        plugin.canUseDiceRoller && (source.dice ?? plugin.settings.useDice);
+    const canRender = source.render ?? plugin.settings.renderDice;
 
     setContext<StatBlockPlugin>("plugin", plugin);
     setContext<boolean>("tryToRenderLinks", plugin.settings.tryToRenderLinks);
     setContext<string>("context", context);
-    setContext<Writable<Partial<Monster>>>("monster", monsterStore);
+    setContext<Writable<Partial<Monster | Item>>>(
+        kind == "item" ? ITEM_STORE_CONTEXT : "monster",
+        sourceStore
+    );
     setContext<boolean>("dice", canDice);
     setContext<boolean>("render", canRender);
-    setContext<StatBlockRenderer>("renderer", renderer);
+    setContext<StatBlockRenderer | ItemBlockRenderer>("renderer", renderer);
+
+    const manager = kind == "item" ? plugin.itemManager : plugin.manager;
     setContext<Layout>("layout", layout);
 
     const reset = writable<boolean>(false);
@@ -72,7 +81,7 @@
     $: ready = false;
 
     const setColumns = () => {
-        if (monster.forceColumns ?? layout.forceColumns) {
+        if (source.forceColumns ?? layout.forceColumns) {
             columns = maxColumns;
             observer.disconnect();
             return;
@@ -109,7 +118,7 @@
     menu.addItem((item) =>
         item
             .setIcon("save")
-            .setTitle("Save to Bestiary")
+            .setTitle(kind == "item" ? "Save to Itemary" : "Save to Bestiary")
             .setDisabled(!canSave)
             .onClick(() => dispatch("save"))
     );
@@ -118,8 +127,10 @@
             .setIcon("code")
             .onClick(async () => {
                 try {
-                    await navigator.clipboard.writeText(stringifyYaml(monster));
-                    new Notice("Creature YAML copied to clipboard");
+                    await navigator.clipboard.writeText(stringifyYaml(source));
+                    new Notice(
+                        `${kind == "item" ? "Item" : "Creature"} YAML copied to clipboard`
+                    );
                 } catch (e: unknown) {
                     new Notice(
                         `There was an issue copying the yaml:\n\n${(e as Error).message}`
@@ -148,17 +159,18 @@
     };
 
 
-    $: name = slugifyLayoutForCss(monster.name ?? "", "no-name");
-    $: layoutName = slugifyLayoutForCss(layout.name, "no-layout");
+    $: name = slugifyLayoutForCss(source.name ?? "", "no-name");
+    $: layoutName = manager.getLayoutClass(layout) ?? "no-layout";
     const getNestedLayouts = (blocks: StatblockItem[]): string[] => {
         const classes: string[] = [];
         for (const block of blocks) {
             if (block.type == "layout") {
-                const layout = plugin.manager
+                const layout = manager
                     .getAllLayouts()
                     .find((l) => l.id == block.layout);
-                if (layout) {
-                    classes.push(slugifyLayoutForCss(layout.name));
+                const layoutClass = manager.getLayoutClass(layout);
+                if (layoutClass) {
+                    classes.push(layoutClass);
                 }
             }
             if ("nested" in block) {
@@ -178,10 +190,11 @@
         <div
             class:obsidian-statblock-plugin={true}
             class:statblock={true}
+            class:itemblock={kind == "item"}
             class={classes.join(" ")}
         >
-            {#key $monsterStore}
-                {#if $monsterStore}
+            {#key $sourceStore}
+                {#if $sourceStore}
                     <Bar />
                     {#key columns}
                         <ColumnContainer
@@ -198,7 +211,7 @@
                     {/key}
                     <Bar />
                 {:else}
-                    <span>Invalid monster.</span>
+                    <span>Invalid {kind}.</span>
                 {/if}
             {/key}
         </div>
