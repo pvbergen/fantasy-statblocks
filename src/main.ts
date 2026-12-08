@@ -316,7 +316,8 @@ export default class StatBlockPlugin extends Plugin {
             this.itemBlockPostprocessor.bind(this)
         );
 
-        this.registerEditorSuggest(new StatblockSuggester(this));
+        this.registerEditorSuggest(new StatblockSuggester(this, "monster"));
+        this.registerEditorSuggest(new StatblockSuggester(this, "item"));
 
         this.registerView(
             CREATURE_VIEW,
