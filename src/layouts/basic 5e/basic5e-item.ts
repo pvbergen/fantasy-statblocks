@@ -2,6 +2,23 @@ import { nanoid } from "src/util/util";
 import type { DefaultLayout, StatblockItem } from "../layout.types";
 
 /**
+ * Builds "Weapon (dagger), uncommon" from `type` (the 5e category: weapon,
+ * armor, potion, ring, rod, scroll, staff, wand, wondrous item), `subtype`
+ * and `rarity`.
+ */
+const ITEM_SUBHEADING = `const parts = [];
+if (item.type) {
+  const type = String(item.type);
+  let category = type.charAt(0).toUpperCase() + type.slice(1);
+  if (item.subtype) category += " (" + item.subtype + ")";
+  parts.push(category);
+} else if (item.subtype) {
+  parts.push(String(item.subtype));
+}
+if (item.rarity) parts.push(String(item.rarity));
+return parts.join(", ");`;
+
+/**
  * Item in the style of the 5e magic items: name, then "Wondrous item, rare"
  * in italics, then the item's properties and its description.
  */
@@ -15,7 +32,7 @@ export const Itemblock5e: StatblockItem[] = [
             {
                 type: "group",
                 id: nanoid(),
-                properties: ["name", "type", "rarity"],
+                properties: ["name", "type", "subtype", "rarity"],
                 nested: [
                     {
                         type: "heading",
@@ -27,9 +44,12 @@ export const Itemblock5e: StatblockItem[] = [
                     {
                         type: "subheading",
                         id: nanoid(),
-                        properties: ["type", "rarity"],
+                        properties: ["type", "subtype", "rarity"],
                         conditioned: true,
-                        separator: ", "
+                        separator: ", ",
+                        // "Weapon (dagger), uncommon": the 5e category,
+                        // capitalised, with the subtype in brackets.
+                        callback: ITEM_SUBHEADING
                     }
                 ],
                 conditioned: true

@@ -116,7 +116,10 @@ export interface Item {
     image?: string;
     name: string;
     size?: string;
+    /** 5e category: weapon, armor, potion, ring, rod, scroll, staff, wand or wondrous item. */
     type: string;
+    /** Shown in brackets after the type, as in "Weapon (dagger)". */
+    subtype?: string;
 
     /** Statblock Parameters */
     export?: boolean;

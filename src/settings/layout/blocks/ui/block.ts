@@ -850,6 +850,48 @@ class SpellsModal extends MarkdownEnabledModal<SpellsItem> {
     }
 }
 class SubheadingModal extends BasicModal<SubHeadingItem> {
+    buildAdvanced(el: HTMLDivElement): void {
+        el.empty();
+        new Setting(el)
+            .setHeading()
+            .setName("Callback")
+            .setDesc(
+                createFragment((e) => {
+                    e.createSpan({
+                        text: "The block will run the callback and use the returned string as the subheading, instead of joining the linked properties."
+                    });
+                    e.createEl("br");
+                    e.createSpan({
+                        text: "The callback will receive the "
+                    });
+                    e.createEl("code", { text: "monster" });
+                    e.createSpan({ text: " parameter (" });
+                    e.createEl("code", { text: "item" });
+                    e.createSpan({
+                        text: " in item layouts). The callback should return a string. For example: "
+                    });
+                    e.createEl("code", {
+                        text: "return `${monster.size} ${monster.type}`"
+                    });
+                })
+            );
+
+        const component = new TextAreaComponent(el).setValue(
+            this.block.callback
+        );
+        component.inputEl.addClass("statblock-textarea");
+        this.editor = editorFromTextArea(
+            component.inputEl,
+            EditorView.updateListener.of((update) => {
+                if (update.docChanged) {
+                    this.block.callback = update.state.doc.toString();
+                }
+            })
+        );
+    }
+    onClose() {
+        this.editor?.destroy();
+    }
     buildProperties(el: HTMLDivElement): void {
         el.empty();
         const block = this.block;
