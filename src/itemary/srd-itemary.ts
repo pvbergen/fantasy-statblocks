@@ -19,13 +19,8 @@
 
 import type { Item } from "index";
 
-export const ITEMARY: Item[] = [
-    {
-        name: "sword",
-        type: "weapon",
-        itemary: true
-    }
-];
+// No SRD items are bundled yet.
+export const ITEMARY: Item[] = [];
 
 export const ITEMARY_BY_NAME: Map<string, Item> = new Map(
     ITEMARY.map((item) => {
