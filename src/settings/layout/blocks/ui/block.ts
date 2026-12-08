@@ -36,41 +36,49 @@ import { EditorView } from "@codemirror/view";
 import type { Monster } from "index";
 import { CommandSuggester, IconSuggester } from "../../../suggester";
 import FantasyStatblockModal from "src/modal/modal";
+import type LayoutManager from "src/layouts/manager";
 
 export function getModalForBlock(
     plugin: StatBlockPlugin,
     block: ActionItem,
-    layout: string
+    layout: string,
+    manager?: LayoutManager
 ): ActionModal;
 export function getModalForBlock(
     plugin: StatBlockPlugin,
     block: IfElseItem,
-    layout: string
+    layout: string,
+    manager?: LayoutManager
 ): IfElseModal;
 export function getModalForBlock(
     plugin: StatBlockPlugin,
     block: CollapseItem,
-    layout: string
+    layout: string,
+    manager?: LayoutManager
 ): CollapseModal;
 export function getModalForBlock(
     plugin: StatBlockPlugin,
     block: LayoutItem,
-    layout: string
+    layout: string,
+    manager?: LayoutManager
 ): LayoutModal;
 export function getModalForBlock(
     plugin: StatBlockPlugin,
     block: GroupItem | InlineItem,
-    layout: string
+    layout: string,
+    manager?: LayoutManager
 ): GroupModal;
 export function getModalForBlock(
     plugin: StatBlockPlugin,
     block: StatblockItem,
-    layout: string
+    layout: string,
+    manager?: LayoutManager
 ): BlockModal<StatblockItem>;
 export function getModalForBlock(
     plugin: StatBlockPlugin,
     block: StatblockItem,
-    layout: string
+    layout: string,
+    manager?: LayoutManager
 ): BlockModal<StatblockItem> {
     switch (block.type) {
         case "group":
@@ -93,7 +101,12 @@ export function getModalForBlock(
             return new HeadingModal(plugin, block);
         }
         case "layout": {
-            return new LayoutModal(plugin, block, layout);
+            return new LayoutModal(
+                plugin,
+                block,
+                layout,
+                manager ?? plugin.manager
+            );
         }
         case "property": {
             return new PropertyModal(plugin, block);
@@ -300,7 +313,8 @@ class LayoutModal extends BlockModal<LayoutItem> {
     constructor(
         plugin: StatBlockPlugin,
         block: LayoutItem,
-        public layout: string
+        public layout: string,
+        public manager: LayoutManager
     ) {
         super(plugin, block);
     }
@@ -319,7 +333,7 @@ class LayoutModal extends BlockModal<LayoutItem> {
         new Setting(this.contentEl)
             .setName("Layout to Insert")
             .addDropdown((d) => {
-                for (const layout of this.plugin.manager.getAllLayouts()) {
+                for (const layout of this.manager.getAllLayouts()) {
                     if (layout.id == this.layout) continue;
                     if (this.hasLayoutNestedAlready(layout.blocks)) continue;
                     d.addOption(layout.id, layout.name);
