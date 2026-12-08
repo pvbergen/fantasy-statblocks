@@ -1,6 +1,5 @@
 import {
     App,
-    ButtonComponent,
     normalizePath,
     Notice,
     PluginSettingTab,
@@ -18,6 +17,7 @@ import { ExpectedValue } from "@javalent/dice-roller";
 import { FolderInputSuggest } from "@javalent/utilities";
 import type { Monster } from "index";
 import Importer from "src/importers/importer";
+import { confirmImport } from "./confirm-import";
 import { DefaultLayouts } from "src/layouts";
 import { Layout5e } from "src/layouts/basic 5e/basic5e";
 import type { DefaultLayout, Layout } from "src/layouts/layout.types";
@@ -434,7 +434,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
                                     layout.blocks.find(
                                         (b) => b.type == "javascript"
                                     ) &&
-                                    !(await confirm(this.plugin))
+                                    !(await confirmImport(this.plugin))
                                 ) {
                                     resolve();
                                 }
@@ -1141,65 +1141,5 @@ class CreateStatblockModal extends FantasyStatblockModal {
         this.creator.$on("cancel", () => {
             this.close();
         });
-    }
-}
-
-async function confirm(plugin: StatBlockPlugin): Promise<boolean> {
-    return new Promise((resolve, reject) => {
-        try {
-            const modal = new ConfirmImport(plugin);
-            modal.onClose = () => {
-                resolve(modal.confirmed);
-            };
-            modal.open();
-        } catch (e) {
-            reject();
-        }
-    });
-}
-class ConfirmImport extends FantasyStatblockModal {
-    confirmed: boolean = false;
-    constructor(public plugin: StatBlockPlugin) {
-        super(plugin);
-    }
-    async display() {
-        this.contentEl.empty();
-        this.contentEl.addClass("confirm-modal");
-        this.contentEl.createEl("p", {
-            text: "This Layout includes JavaScript blocks. JavaScript blocks can execute code in your vault, which could cause loss or corruption of data."
-        });
-        this.contentEl.createEl("p", {
-            text: "Are you sure you want to import this layout?"
-        });
-
-        const buttonContainerEl = this.contentEl.createDiv(
-            "confirm-buttons-container"
-        );
-        buttonContainerEl.createEl("a").createEl("small", {
-            cls: "dont-ask",
-            text: "Import and don't ask again"
-        }).onclick = async () => {
-            this.confirmed = true;
-            this.plugin.settings.alwaysImport = true;
-            this.close();
-        };
-
-        const buttonEl = buttonContainerEl.createDiv("confirm-buttons");
-        new ButtonComponent(buttonEl)
-            .setButtonText("Import")
-            .setCta()
-            .onClick(() => {
-                this.confirmed = true;
-                this.close();
-            });
-        buttonEl.createEl("a").createEl("small", {
-            cls: "dont-ask",
-            text: "Cancel"
-        }).onclick = () => {
-            this.close();
-        };
-    }
-    onOpen() {
-        this.display();
     }
 }
