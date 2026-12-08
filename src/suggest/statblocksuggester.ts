@@ -10,15 +10,16 @@ import {
 import type StatBlockPlugin from "src/main";
 import type { CommonProps } from "src/layouts/layout.types";
 import { Bestiary } from "src/bestiary/bestiary";
+import { Itemary } from "src/itemary/itemary";
+import type { SourceVariable } from "src/view/ui/source";
 enum SuggestContext {
     Layout,
-    Creature,
+    Source,
     Property,
     Bool,
     None
 }
 const STANDARD_FIELDS = [
-    "creature",
     "name",
     "layout",
     "source",
@@ -31,13 +32,37 @@ const STANDARD_FIELDS = [
     "extends"
 ];
 
+/**
+ * Suggests names, layouts and properties in `statblock` codeblocks
+ * (kind `monster`) or `itemblock` codeblocks (kind `item`).
+ */
 export class StatblockSuggester extends EditorSuggest<string> {
     private _context: SuggestContext = SuggestContext.None;
     private _keys: string[];
     private _layout: string;
     private _props: Map<string, CommonProps>;
-    constructor(public plugin: StatBlockPlugin) {
+    /** Codeblock language. */
+    private block: "statblock" | "itemblock";
+    /** Parameters that name a creature or an item. */
+    private sourceKeys: string[];
+    constructor(
+        public plugin: StatBlockPlugin,
+        private kind: SourceVariable = "monster"
+    ) {
         super(plugin.app);
+        this.block = kind == "item" ? "itemblock" : "statblock";
+        this.sourceKeys =
+            kind == "item"
+                ? ["item", "extends"]
+                : ["monster", "creature", "extends"];
+    }
+    get manager() {
+        return this.plugin.getLayoutManager(this.kind);
+    }
+    getSourceNames(): string[] {
+        return this.kind == "item"
+            ? Itemary.getItemaryNames()
+            : Bestiary.getBestiaryNames();
     }
     getSuggestions(ctx: EditorSuggestContext) {
         let suggestions: string[] = [];
@@ -46,21 +71,22 @@ export class StatblockSuggester extends EditorSuggest<string> {
                 suggestions = ["true", "false"];
                 break;
             }
-            case SuggestContext.Creature: {
-                suggestions = this.plugin.api.getBestiaryNames();
+            case SuggestContext.Source: {
+                suggestions = this.getSourceNames();
                 break;
             }
             case SuggestContext.Layout: {
-                suggestions = this.plugin.manager.getSortedLayoutNames();
+                suggestions = this.manager.getSortedLayoutNames();
                 break;
             }
             case SuggestContext.Property: {
-                const layout = this.plugin.manager.getLayoutOrDefault(
+                const layout = this.manager.getLayoutOrDefault(
                     this._layout
                 ).id;
-                this._props = this.plugin.manager.getProperties(layout);
+                this._props = this.manager.getProperties(layout);
                 suggestions = [
                     ...new Set([
+                        this.kind == "item" ? "item" : "creature",
                         ...STANDARD_FIELDS,
                         ...(this._props.keys() ?? [])
                     ])
@@ -166,7 +192,7 @@ export class StatblockSuggester extends EditorSuggest<string> {
     ): EditorSuggestTriggerInfo {
         const range = editor.getRange({ line: 0, ch: 0 }, cursor);
 
-        if (range.indexOf("```statblock\n") === -1) return null;
+        if (range.indexOf("```" + this.block + "\n") === -1) return null;
 
         const split = range.split("\n");
 
@@ -175,7 +201,7 @@ export class StatblockSuggester extends EditorSuggest<string> {
         for (let i = split.length - 1; i >= 0; i--) {
             let line = split[i];
             if (/^\`\`\`$/.test(line)) return null;
-            if (/^\`\`\`statblock/.test(line)) {
+            if (line.startsWith("```" + this.block)) {
                 inStatblock = true;
                 start = i;
                 break;
@@ -205,14 +231,17 @@ export class StatblockSuggester extends EditorSuggest<string> {
                 query
             };
         }
-        if (/^(monster|creature|extends):/.test(line)) {
-            this._context = SuggestContext.Creature;
-            const match = line.match(/^(monster|creature|extends):\s?(.*)\n?/);
+        const sourceKeys = this.sourceKeys.join("|");
+        if (new RegExp(`^(${sourceKeys}):`).test(line)) {
+            this._context = SuggestContext.Source;
+            const match = line.match(
+                new RegExp(`^(${sourceKeys}):\\s?(.*)\\n?`)
+            );
             if (!match) return null;
             const [_, param, query] = match;
 
             if (
-                Bestiary.getBestiaryNames().find(
+                this.getSourceNames().find(
                     (p) => p.toLowerCase() == query.toLowerCase()
                 )
             ) {
@@ -236,7 +265,7 @@ export class StatblockSuggester extends EditorSuggest<string> {
             const [_, param, query] = match;
 
             if (
-                this.plugin.manager
+                this.manager
                     .getAllLayouts()
                     .find((p) => p.name.toLowerCase() == query.toLowerCase())
             ) {
@@ -272,7 +301,7 @@ export class StatblockSuggester extends EditorSuggest<string> {
             this._keys = Object.keys(obj);
 
             this._layout =
-                obj.layout ?? this.plugin.manager.getDefaultLayout().name;
+                obj.layout ?? this.manager.getDefaultLayout().name;
         } catch (e) {
             this._keys = [];
         }
