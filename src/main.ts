@@ -13,19 +13,15 @@ import StatBlockRenderer from "./view/statblock";
 import { nanoid } from "./util/util";
 import type { Item, ItemblockParameters, Monster, StatblockParameters } from "../index";
 import StatblockSettingTab from "./settings/settings";
-import fastCopy from "fast-copy";
 
 import type { HomebrewCreature } from "obsidian-overload";
-import type {
-    DefaultLayout,
-    Layout,
-    StatblockItem
-} from "./layouts/layout.types";
+import type { Layout } from "./layouts/layout.types";
 import { Layout5e } from "./layouts/basic 5e/basic5e";
 import { StatblockSuggester } from "./suggest/statblocksuggester";
 import { DefaultLayouts, ItemDefaultLayouts } from "./layouts";
 import type { StatblockData } from "index";
 import LayoutManager from "./layouts/manager";
+import { migrateSettings } from "./settings/migrate";
 import { CREATURE_VIEW, CreatureView, ITEMARY_VIEW, ItemaryView } from "./combatant";
 import { API } from "./api/api";
 import { Linkifier } from "./parser/linkify";
@@ -43,20 +39,18 @@ const DEFAULT_DATA: StatblockData = {
     statBlockLayoutSettings: {
         defaultLayouts: {},
         layouts: [],
-        default: Layout5e.name,
-        showAdvanced: false,
-        alwaysImport: false,
+        default: Layout5e.id
     },
     itemBlockLayoutSettings: {
         defaultLayouts: {},
         layouts: [],
-        default: Layout5e.name,
-        showAdvanced: false,
-        alwaysImport: false,
+        default: Layout5e.id
     },
     useDice: true,
     renderDice: false,
     export: true,
+    showAdvanced: false,
+    alwaysImport: false,
     version: {
         major: null,
         minor: null,
@@ -356,88 +350,11 @@ export default class StatBlockPlugin extends Plugin {
     }
 
     async loadSettings() {
-        const settings: StatblockData = await this.loadData();
-        this.settings = {
-            ...DEFAULT_DATA,
-            ...settings
-        };
-        if (!this.settings.defaultLayoutsIntegrated) {
-            for (const layout of this.settings.layouts) {
-                layout.id = nanoid();
-            }
-            for (const layout of this.settings.itemLayouts) {
-                layout.id = nanoid();
-            }
-            this.settings.default = (
-                this.manager.getAllLayouts().find(
-                    ({ name }) => name == this.settings.default
-                ) ?? Layout5e
-            ).id;
-            this.settings.itemDefault = (
-                this.itemManager.getAllLayouts().find(
-                    ({ name }) => name == this.settings.itemDefault
-                ) ?? Layout5e
-            ).id;
-
-            this.settings.defaultLayoutsIntegrated = true;
-        }
-        if (Array.isArray(this.settings.defaultLayouts)) {
-            const map: Record<string, DefaultLayout> = {};
-            for (const layout of this.settings
-                .defaultLayouts as DefaultLayout[]) {
-                if (layout.removed || layout.edited) {
-                    map[layout.id] = layout;
-                }
-            }
-            this.settings.defaultLayouts = map;
-        }
-        if (Array.isArray(this.settings.itemDefaultLayouts)) {
-            const map: Record<string, DefaultLayout> = {};
-            for (const layout of this.settings
-                .itemDefaultLayouts as DefaultLayout[]) {
-                if (layout.removed || layout.edited) {
-                    map[layout.id] = layout;
-                }
-            }
-            this.settings.itemDefaultLayouts = map;
-        }
-        for (const layout of DefaultLayouts) {
-            if (!(layout.id in this.settings.defaultLayouts)) continue;
-            if (layout.version == null) continue;
-            const existing = this.settings.defaultLayouts[layout.id];
-            if (existing.version >= layout.version) continue;
-            if (existing.edited) {
-                existing.updatable = true;
-                continue;
-            }
-            existing.blocks = fastCopy(layout.blocks);
-        }
-        for (const layout of ItemDefaultLayouts) {
-            if (!(layout.id in this.settings.itemDefaultLayouts)) continue;
-            if (layout.version == null) continue;
-            const existing = this.settings.itemDefaultLayouts[layout.id];
-            if (existing.version >= layout.version) continue;
-            if (existing.edited) {
-                existing.updatable = true;
-                continue;
-            }
-            existing.blocks = fastCopy(layout.blocks);
-        }
-
-        function fixSpells(...blocks: StatblockItem[]) {
-            for (const block of blocks) {
-                if (block.type == "spells") {
-                    if (!block.properties.length)
-                        block.properties.push("spells");
-                }
-                if ("nested" in block) {
-                    fixSpells(...block.nested);
-                }
-            }
-        }
-        for (const layout of this.settings.layouts) {
-            fixSpells(...layout.blocks);
-        }
+        this.settings = migrateSettings(await this.loadData(), DEFAULT_DATA, {
+            statBlockLayouts: DefaultLayouts,
+            itemBlockLayouts: ItemDefaultLayouts,
+            newId: nanoid
+        });
 
         const version = this.manifest.version.split(".");
         this.settings.version = {
