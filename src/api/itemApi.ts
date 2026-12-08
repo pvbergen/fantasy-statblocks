@@ -86,7 +86,7 @@ export class ItemAPI {
      * @returns {Partial<Item> | null} The item from the itemary, or null if not present.
      */
     getItemFromItemary(name: string): Partial<Item> | null {
-        return Itemary.getItemFromItemary(name);
+        return Itemary.getItemFromItemarySync(name);
     }
 
     /**

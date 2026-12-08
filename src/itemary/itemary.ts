@@ -444,7 +444,7 @@ class ItemaryClass {
     ): Promise<Partial<Item> | null> {
         return new Promise((resolve) => {
             this.onResolved(() => {
-                if (!this.hasItem(name)) resolve(null);
+                if (!this.hasItem(name)) return resolve(null);
                 let item = this.#itemary.get(name);
                 resolve(
                     Object.assign(
