@@ -259,7 +259,9 @@
                 break;
             }
             case "layout": {
-                const layout = plugin.manager.getLayout(item.layout);
+                const layout = plugin
+                    .getLayoutManager(sourceVariable)
+                    .getLayout(item.layout);
                 if (layout?.blocks?.length) {
                     targets.push(
                         ...getElementForStatblockItem(

@@ -5,16 +5,18 @@
     import { ActiveFilters, NameFilter, SourcesFilter } from "./filters";
     import { slide } from "svelte/transition";
     import { linear } from "svelte/easing";
-    import { Bestiary } from "src/bestiary/bestiary";
+    import { Itemary } from "src/itemary/itemary";
     import { writable } from "svelte/store";
-    import { createEventDispatcher } from "svelte";
+    import { createEventDispatcher, onDestroy } from "svelte";
 
-    const sources = writable([...Bestiary.getIndex("source").keys()]);
+    const sources = writable([...Itemary.getIndex("source").keys()]);
 
     const dispatch = createEventDispatcher<{ remove: void }>();
-    Bestiary.onIndexUpdated(
-        "source",
-        () => ($sources = [...Bestiary.getIndex("source").keys()])
+    onDestroy(
+        Itemary.onIndexUpdated(
+            "source",
+            () => ($sources = [...Itemary.getIndex("source").keys()])
+        )
     );
     let open = true;
 

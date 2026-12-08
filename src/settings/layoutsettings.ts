@@ -7,14 +7,23 @@ import type StatBlockPlugin from "src/main";
 import FantasyStatblockModal from "src/modal/modal";
 import { nanoid } from "src/util/util";
 import LayoutEditor from "./layout/LayoutEditor.svelte";
+import type { SourceVariable } from "src/view/ui/source";
 
 export class LayoutSettings {
 
-  constructor(private plugin: StatBlockPlugin, private manager: LayoutManager) {
+  private manager: LayoutManager;
+  /**
+   * @param kind Whether the layouts are for statblocks (`monster`) or
+   * itemblocks (`item`).
+   */
+  constructor(private plugin: StatBlockPlugin, private kind: SourceVariable) {
+    this.manager = plugin.getLayoutManager(kind);
   }
   generateLayouts(containerEl: HTMLDivElement) {
     containerEl.empty();
-    new Setting(containerEl).setHeading().setName("Layouts");
+    new Setting(containerEl)
+      .setHeading()
+      .setName(this.kind == "item" ? "Item Layouts" : "Layouts");
 
     const statblockCreatorContainer = containerEl.createDiv(
       "statblock-additional-container"
@@ -25,7 +34,10 @@ export class LayoutSettings {
       .appendChild(
         createFragment((el) => {
           el.createSpan({
-            text: "New statblock layouts can be created and managed here. A specific layout can be used for a creature using the "
+            text:
+              this.kind == "item"
+                ? "New itemblock layouts can be created and managed here. A specific layout can be used for an item using the "
+                : "New statblock layouts can be created and managed here. A specific layout can be used for a creature using the "
           });
           el.createEl("code", { text: "layout" });
           el.createSpan({ text: " parameter." });
@@ -130,7 +142,7 @@ export class LayoutSettings {
           .setIcon("plus-with-circle")
           .setTooltip("Add New Layout")
           .onClick(() => {
-            const modal = new CreateStatblockModal(this.plugin);
+            const modal = new CreateStatblockModal(this.plugin, this.kind);
             modal.onClose = async () => {
               if (!modal.saved) return;
               const l = this.getDuplicate(modal.layout);
@@ -257,6 +269,7 @@ export class LayoutSettings {
             .onClick(() => {
               const modal = new CreateStatblockModal(
                 this.plugin,
+                this.kind,
                 layout
               );
               modal.onClose = async () => {
@@ -345,6 +358,7 @@ export class LayoutSettings {
             .onClick(() => {
               const modal = new CreateStatblockModal(
                 this.plugin,
+                this.kind,
                 layout
               );
               modal.onClose = async () => {
@@ -428,6 +442,7 @@ class CreateStatblockModal extends FantasyStatblockModal {
   saved: boolean = false;
   constructor(
     public plugin: StatBlockPlugin,
+    public kind: SourceVariable,
     layout: Layout = {
       name: "Layout",
       blocks: [],
@@ -450,7 +465,8 @@ class CreateStatblockModal extends FantasyStatblockModal {
       target: this.contentEl,
       props: {
         layout: this.layout,
-        plugin: this.plugin
+        plugin: this.plugin,
+        kind: this.kind
       }
     });
 

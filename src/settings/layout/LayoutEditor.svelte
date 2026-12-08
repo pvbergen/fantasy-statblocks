@@ -16,11 +16,16 @@
     import { setContext } from "./context";
     import Appearance from "./appearance/Appearance.svelte";
     import Previewer from "./previewer/Previewer.svelte";
+    import type { SourceVariable } from "src/view/ui/source";
 
     export let layout: Layout;
     export let plugin: StatBlockPlugin;
+    export let kind: SourceVariable = "monster";
     const store = writable<Layout>(layout);
     setContext("plugin", plugin);
+    setContext("kind", kind);
+    const manager = plugin.getLayoutManager(kind);
+    setContext("manager", manager);
     setContext("layout", store);
     let previewed = "";
 
@@ -89,7 +94,7 @@
     };
 
     const style = derived(store, (layout) => {
-        return plugin.manager.getSheetRules(layout);
+        return manager.getSheetRules(layout);
     });
 </script>
 

@@ -40,8 +40,8 @@ export default class StatblockSettingTab extends PluginSettingTab {
     constructor(app: App, private plugin: StatBlockPlugin) {
         super(app, plugin);
         this.importer = new Importer(this.plugin);
-        this.monsterLayoutSettings = new LayoutSettings(plugin, plugin.manager)
-        this.itemLayoutSettings = new LayoutSettings(plugin, plugin.itemManager)
+        this.monsterLayoutSettings = new LayoutSettings(plugin, "monster")
+        this.itemLayoutSettings = new LayoutSettings(plugin, "item")
     }
 
     async display(): Promise<void> {

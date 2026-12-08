@@ -12,6 +12,7 @@
     import { ExtraButtonComponent, Menu } from "obsidian";
     import { blockGenerator } from "../add";
     import { getModalForBlock } from "./block";
+    import { getContext } from "../../context";
     import Rule from "src/view/ui/Rule.svelte";
     import { type StatblockItem, TypeNames } from "src/layouts/layout.types";
     import { setNodeIcon } from "src/util";
@@ -23,6 +24,7 @@
     export let draggable = true;
     export let inline = false;
     export let plugin: StatBlockPlugin;
+    const manager = getContext("manager") ?? plugin.manager;
 
     /** Dropzone Functions */
 
@@ -69,7 +71,7 @@
         blocks = blocks;
     };
     const editBlock = (block: StatblockItem) => {
-        const modal = getModalForBlock(plugin, block, layout);
+        const modal = getModalForBlock(plugin, block, layout, manager);
 
         modal.onClose = () => {
             if (!modal.saved) return;

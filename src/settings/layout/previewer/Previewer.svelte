@@ -10,10 +10,12 @@
         stringifyYaml
     } from "obsidian";
     import { MonsterSuggestionModal } from "src/util/creature";
-    import type { Monster } from "index";
+    import { ItemSuggestionModal } from "src/util/item";
+    import type { Item, Monster } from "index";
     import { buildTextArea, setNodeIcon } from "src/util";
     import type { EditorView } from "@codemirror/view";
     import StatBlockRenderer from "src/view/statblock";
+    import ItemBlockRenderer from "src/view/itemblock";
     import { derived, writable } from "svelte/store";
     import { ThemeMode } from "src/layouts/layout.css";
     import Details from "../Details.svelte";
@@ -22,39 +24,63 @@
 
     const plugin = getContext("plugin");
     const layout = getContext("layout");
+    const kind = getContext("kind") ?? "monster";
     const dispatch = createEventDispatcher<{ update: string }>();
 
-    const preview = (container: HTMLElement, monster: Monster) => {
+    const preview = (container: HTMLElement, source: Monster | Item) => {
         container.empty();
-        renderer.setCreature({ monster });
+        if (renderer instanceof ItemBlockRenderer) {
+            renderer.setItem({ item: source as Item });
+        } else {
+            renderer.setCreature({ monster: source as Monster });
+        }
         renderer.init();
     };
-    let previewContainer: HTMLDivElement, renderer: StatBlockRenderer;
+    let previewContainer: HTMLDivElement,
+        renderer: StatBlockRenderer | ItemBlockRenderer;
 
     onMount(() => {
-        let monster: Monster = {} as Monster;
+        let source = {} as Monster & Item;
         try {
-            monster = { ...monster, ...parseYaml(previewed) };
+            source = { ...source, ...parseYaml(previewed) };
         } catch (e) {}
-        renderer = new StatBlockRenderer(
-            {
-                plugin,
-                container: previewContainer,
-                layout: $layout,
-                monster
-            },
-            false
-        );
+        renderer =
+            kind == "item"
+                ? new ItemBlockRenderer(
+                      {
+                          plugin,
+                          container: previewContainer,
+                          layout: $layout,
+                          item: source
+                      },
+                      false
+                  )
+                : new StatBlockRenderer(
+                      {
+                          plugin,
+                          container: previewContainer,
+                          layout: $layout,
+                          monster: source
+                      },
+                      false
+                  );
     });
     const search = (node: HTMLElement) => {
         const search = new SearchComponent(node).setPlaceholder(
-            "Find a creature"
+            kind == "item" ? "Find an item" : "Find a creature"
         );
-        const suggester = new MonsterSuggestionModal(
-            plugin.app,
-            search,
-            plugin.api.getBestiaryCreatures()
-        );
+        const suggester =
+            kind == "item"
+                ? new ItemSuggestionModal(
+                      plugin.app,
+                      search,
+                      plugin.itemApi.getItemaryItem()
+                  )
+                : new MonsterSuggestionModal(
+                      plugin.app,
+                      search,
+                      plugin.api.getBestiaryCreatures()
+                  );
         suggester.onSelect(async (match) => {
             if (match.item) {
                 search.setValue("");
@@ -81,9 +107,9 @@
             [],
             debounce((v) => {
                 try {
-                    const creature = parseYaml(v) as Monster;
+                    const source = parseYaml(v) as Monster | Item;
                     dispatch("update", v);
-                    preview(previewContainer, creature);
+                    preview(previewContainer, source);
                 } catch (e) {}
             }, 500)
         );
@@ -126,7 +152,7 @@
     style={`--scale: ${$scale}`}
 >
     <div>
-        Select a creature to preview the layout, or enter your own definition
+        Select {kind == "item" ? "an item" : "a creature"} to preview the layout, or enter your own definition
         below.
     </div>
 

@@ -4,6 +4,7 @@
     import { ExtraButtonComponent } from "obsidian";
     import { createEventDispatcher } from "svelte";
     import { getModalForBlock } from "./block";
+    import { getContext } from "../../context";
     import type { StatblockItem } from "src/layouts/layout.types";
 
     export let block: StatblockItem;
@@ -11,9 +12,10 @@
     export let layout: string;
 
     const dispatch = createEventDispatcher();
+    const manager = getContext("manager") ?? plugin.manager;
 
     const editBlock = () => {
-        const modal = getModalForBlock(plugin, block, layout);
+        const modal = getModalForBlock(plugin, block, layout, manager);
 
         modal.onClose = () => {
             if (!modal.saved) return;

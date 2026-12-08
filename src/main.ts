@@ -22,6 +22,7 @@ import { DefaultLayouts, ItemDefaultLayouts } from "./layouts";
 import type { StatblockData } from "index";
 import LayoutManager from "./layouts/manager";
 import { migrateSettings } from "./settings/migrate";
+import type { SourceVariable } from "./view/ui/source";
 import { CREATURE_VIEW, CreatureView, ITEMARY_VIEW, ItemaryView } from "./combatant";
 import { API } from "./api/api";
 import { Linkifier } from "./parser/linkify";
@@ -506,6 +507,11 @@ export default class StatBlockPlugin extends Plugin {
                 );
                 console.error(e);
             });
+    }
+
+    /** Layout manager of statblocks (`monster`) or itemblocks (`item`). */
+    getLayoutManager(kind: SourceVariable): LayoutManager {
+        return kind == "item" ? this.itemManager : this.manager;
     }
 
     getLayoutOrDefault(object: Monster | Item): Layout | null {
