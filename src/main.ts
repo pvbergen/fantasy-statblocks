@@ -30,6 +30,7 @@ import { Linkifier } from "./parser/linkify";
 import { Bestiary } from "./bestiary/bestiary";
 import { ExpectedValue } from "@javalent/dice-roller";
 import { Itemary } from "./itemary/itemary";
+import { Watcher } from "./watcher/watcher";
 import ItemBlockRenderer from "./view/itemblock";
 import { ItemAPI } from "./api/itemApi";
 
@@ -195,6 +196,17 @@ export default class StatBlockPlugin extends Plugin {
 
         Bestiary.initialize(this);
         Itemary.initialize(this);
+
+        /** One watcher parses notes for both statblocks and itemblocks. */
+        Watcher.initialize(this).load();
+        this.addCommand({
+            id: "parse-frontmatter",
+            name: "Parse Frontmatter for Creatures and Items",
+            callback: () => {
+                Watcher.start(true);
+            }
+        });
+        this.register(() => Watcher.unload());
         Linkifier.initialize(this.app.metadataCache, this.app);
 
         this.register(() => Linkifier.unload());

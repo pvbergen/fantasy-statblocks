@@ -1,9 +1,10 @@
-import type { Item } from "index";
+import type { Item, Monster } from "index";
 import copy from "fast-copy";
 import type { CachedMetadata, FrontMatterInfo } from "obsidian";
 import { transformTraits } from "src/util/util";
 import YAML from "yaml";
 import { LinkStringifier } from "src/parser/stringifier";
+import { BLOCK_NAMES, type BlockKind, type FileBlock } from "./blocks";
 
 interface FileDetails {
     path: string;
@@ -11,11 +12,12 @@ interface FileDetails {
     mtime: number;
 }
 
+
 interface IWorkerData {
     debug: boolean;
     queue: string[];
     file: {
-        itemblock: "frontmatter" | "inline";
+        blocks: FileBlock[];
         content: string;
         info: FrontMatterInfo;
         file: FileDetails;
@@ -23,7 +25,8 @@ interface IWorkerData {
     get: string;
     done: string;
     update: {
-        item: Item;
+        kind: BlockKind;
+        source: Monster | Item;
         path: string;
     };
     save: void;
@@ -84,20 +87,20 @@ class Parser {
         this.queue.push(...paths);
         if (!this.parsing) this.parse();
     }
-    processContent(content: string, file: FileDetails) {
+    processContent(kind: BlockKind, content: string, file: FileDetails) {
         if (this.debug)
             console.debug(`Fantasy Statblocks: Process Content: ${file.path}`);
-        let itemBlock = this.findFirstStatBlock(content);
-        if (itemBlock) {
+        let block = this.findFirstBlock(BLOCK_NAMES[kind], content);
+        if (block) {
             if (this.debug)
                 console.debug(
-                    `Fantasy Statblocks: found Statblock: ${JSON.stringify(
-                        itemBlock
-                    )}`
+                    `Fantasy Statblocks: found ${
+                        BLOCK_NAMES[kind]
+                    }: ${JSON.stringify(block)}`
                 );
 
-            const frontmatter = LinkStringifier.transformSource(itemBlock);
-            const item: Item = Object.assign(
+            const frontmatter = LinkStringifier.transformSource(block);
+            const source: Monster | Item = Object.assign(
                 {},
                 YAML.parse(frontmatter),
                 {
@@ -105,14 +108,14 @@ class Parser {
                 }
             );
             if (this.debug)
-                console.debug(`Fantasy Statblocks: ${JSON.stringify(item)}`);
-            this.processItem(item, file);
+                console.debug(`Fantasy Statblocks: ${JSON.stringify(source)}`);
+            this.processSource(kind, source, file);
         }
     }
 
-    findFirstStatBlock(content: string): string {
+    findFirstBlock(name: string, content: string): string {
         let matches = content.match(
-            /^```[^\S\r\n]*itemblock\s?\n([\s\S]+?)^```/m
+            new RegExp(`^\`\`\`[^\\S\\r\\n]*${name}\\s?\\n([\\s\\S]+?)^\`\`\``, "m")
         );
         if (matches) {
             return matches[1];
@@ -135,20 +138,22 @@ class Parser {
             }
             if (!event.data) continue;
 
-            const { file, itemblock } = event.data;
+            const { file, blocks } = event.data;
 
-            try {
-                if (itemblock === "inline") {
-                    //itemblock codeblock
-                    this.processContent(event.data.content, file);
-                } else {
-                    //frontmatter
-                    this.parseFrontmatter(event.data.info, file);
+            for (const { kind, mode } of blocks) {
+                try {
+                    if (mode === "inline") {
+                        //statblock or itemblock codeblock
+                        this.processContent(kind, event.data.content, file);
+                    } else {
+                        //frontmatter
+                        this.parseFrontmatter(kind, event.data.info, file);
+                    }
+                } catch (e) {
+                    console.error(
+                        `There was an error parsing the ${BLOCK_NAMES[kind]} in ${path}: \n\n${e.message}`
+                    );
                 }
-            } catch (e) {
-                console.error(
-                    `There was an error parsing the Statblock in ${path}: \n\n${e.message}`
-                );
             }
 
             ctx.postMessage<FinishFileMessage>({ type: "done", data: path });
@@ -170,62 +175,64 @@ class Parser {
             ctx.postMessage<GetFileCacheMessage>({ data: path, type: "get" });
         });
     }
-    parseFrontmatter(info: FrontMatterInfo, file: FileDetails) {
+    parseFrontmatter(kind: BlockKind, info: FrontMatterInfo, file: FileDetails) {
         if (!info.exists) return;
 
         const frontmatter = LinkStringifier.transformYamlSource(
             info.frontmatter
         );
 
-        const item: Item = this.validate(
+        const source: Monster | Item = this.validate(
             Object.assign({}, copy(YAML.parse(frontmatter)), {
                 mtime: file.mtime
             })
         );
 
-        if (item.traits) {
-            item.traits = transformTraits([], item.traits);
+        if (source.traits) {
+            source.traits = transformTraits([], source.traits);
         }
-        this.processItem(item, file);
+        this.processSource(kind, source, file);
     }
 
-    private processItem(item: Item, file: FileDetails) {
-        if (item.actions) {
-            item.actions = transformTraits([], item.actions);
+    private processSource(
+        kind: BlockKind,
+        monster: Monster | Item,
+        file: FileDetails
+    ) {
+        if (monster.actions) {
+            monster.actions = transformTraits([], monster.actions);
         }
-        if (item.bonus_actions) {
-            item.bonus_actions = transformTraits([], item.bonus_actions);
+        if (monster.bonus_actions) {
+            monster.bonus_actions = transformTraits([], monster.bonus_actions);
         }
-        if (item.reactions) {
-            item.reactions = transformTraits([], item.reactions);
+        if (monster.reactions) {
+            monster.reactions = transformTraits([], monster.reactions);
         }
-        if (item.legendary_actions) {
-            item.legendary_actions = transformTraits(
+        if (monster.legendary_actions) {
+            monster.legendary_actions = transformTraits(
                 [],
-                item.legendary_actions
+                monster.legendary_actions
             );
         }
-        if (
-            item["itemblock-link"] &&
-            item["itemblock-link"].startsWith("#")
-        ) {
-            item[
-                "itemblock-link"
-            ] = `[${item.name}](${file.path}${item["itemblock-link"]})`;
+        const link = `${BLOCK_NAMES[kind]}-link`;
+        if (monster[link] && monster[link].startsWith("#")) {
+            monster[link] = `[${monster.name}](${file.path}${monster[link]})`;
         }
 
         if (this.debug)
             console.debug(
-                `Fantasy Statblocks: Adding ${item.name} to bestiary from ${file.basename}`
+                `Fantasy Statblocks: Adding ${monster.name} to ${
+                    kind == "item" ? "itemary" : "bestiary"
+                } from ${file.basename}`
             );
 
         ctx.postMessage<UpdateEventMessage>({
             type: "update",
-            data: { item, path: file.path }
+            data: { kind, source: monster, path: file.path }
         });
     }
-    validate(draft: Partial<Item>): Item {
-        return draft as Item;
+    validate(draft: Partial<Monster | Item>): Monster | Item {
+        return draft as Monster | Item;
     }
 }
 new Parser();

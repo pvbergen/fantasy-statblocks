@@ -1,7 +1,6 @@
 import fastCopy from "fast-copy";
 import type { Item } from "index";
 import type StatBlockPlugin from "src/main";
-import { ItemWatcher } from "src/watcher/itemwatcher";
 import { stringify } from "src/util/util";
 import type { EventRef, Events, Workspace } from "obsidian";
 import { ITEMARY_BY_NAME } from "./srd-itemary";
@@ -125,17 +124,6 @@ class ItemaryClass {
         this.registerSorter("name", (a, b) => a.name.localeCompare(b.name));
 
         this.#events = plugin.app.workspace;
-
-        ItemWatcher.initialize(plugin).load();
-
-        plugin.addCommand({
-            id: "parse-frontmatter-items",
-            name: "Parse Frontmatter for Items",
-            callback: () => {
-                ItemWatcher.start(true);
-            }
-        });
-        plugin.register(() => ItemWatcher.unload());
 
         plugin.registerEvent(
             plugin.app.workspace.on("fantasy-statblocks:srd-change", (srd) => {
