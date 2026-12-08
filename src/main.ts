@@ -70,7 +70,7 @@ const DEFAULT_DATA: StatblockData = {
 export default class StatBlockPlugin extends Plugin {
     settings: StatblockData;
     manager = new LayoutManager();
-    itemManager = new LayoutManager();
+    itemManager = new LayoutManager("itemblock-layout-");
     api: API = new API(this);
     itemApi: ItemAPI = new ItemAPI(this)
 

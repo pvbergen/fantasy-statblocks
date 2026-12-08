@@ -3,7 +3,7 @@ import { getContext } from "svelte";
 import type { Writable } from "svelte/store";
 
 /**
- * Context key of the item store set by Itemblock.svelte.
+ * Context key of the item store set by Statblock.svelte for itemblocks.
  *
  * Not "item": ColumnContainer stores the layout block it is rendering under
  * that key, which would shadow the item store in nested components.

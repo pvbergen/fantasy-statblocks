@@ -29,7 +29,7 @@ import { Linkifier } from "src/parser/linkify";
 import { Itemary } from "src/itemary/itemary";
 import copy from "fast-copy";
 import { confirmWithModal } from "./statblock";
-import Itemblock from "./Itemblock.svelte";
+import Statblock from "./Statblock.svelte";
 
 type RendererParameters = {
     container: HTMLElement;
@@ -370,15 +370,16 @@ export default class ItemBlockRenderer extends MarkdownRenderChild {
         }
     }
 
-    $ui!: Itemblock;
+    $ui!: Statblock;
     async init() {
         this.containerEl.empty();
         this.item = (await this.build()) as Item;
-        this.$ui = new Itemblock({
+        this.$ui = new Statblock({
             target: this.containerEl,
             props: {
                 context: this.context,
-                item: this.item,
+                kind: "item",
+                source: this.item,
                 statblock: this.layout.blocks,
                 layout: this.layout,
                 plugin: this.plugin,
@@ -421,7 +422,7 @@ export default class ItemBlockRenderer extends MarkdownRenderChild {
                     if (extensionNames.includes(creature.name)) {
                         this.item = copy(creature);
                         this.item = await this.build();
-                        this.$ui.$set({ item: this.item });
+                        this.$ui.$set({ source: this.item });
                     }
                 }
             )

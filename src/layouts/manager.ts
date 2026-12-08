@@ -15,6 +15,13 @@ import { DefaultLayouts } from ".";
 import { slugifyLayoutForCss } from "src/util/util";
 
 export default class LayoutManager {
+    /**
+     * @param cssClassPrefix Prefix of the CSS class of each layout, which
+     * scopes the layout's CSS properties. Keeps the CSS of statblock and
+     * itemblock layouts with the same name apart.
+     */
+    constructor(readonly cssClassPrefix = "") {}
+
     public layoutSettings: LayoutSettings;
     defaultLayouts: Layout[];
     public initialize(layoutSettings: LayoutSettings, defaultLayouts: Layout[]) {
@@ -41,6 +48,14 @@ export default class LayoutManager {
         if (!sheet) return;
         this.#STYLESHEETS.set(layout.id, sheet);
     }
+    /**
+     * CSS class of a layout, set on blocks rendered with it. Its CSS
+     * properties are scoped to this class.
+     */
+    getLayoutClass(layout: Layout | undefined): string | undefined {
+        const slug = slugifyLayoutForCss(layout?.name as string);
+        return slug ? this.cssClassPrefix + slug : undefined;
+    }
     removeStyleSheet(id: string) {
         if (this.#STYLESHEETS.has(id)) {
             const existing = this.#STYLESHEETS.get(id);
@@ -49,7 +64,7 @@ export default class LayoutManager {
     }
     getSheetRules(layout: Layout): string[] {
         if (!layout.cssProperties) return [];
-        const layoutName = `.${slugifyLayoutForCss(layout.name)}`;
+        const layoutName = `.${this.getLayoutClass(layout)}`;
         const rules: string[] = [
             this.#buildSheetRule(layoutName, {
                 ...DefaultLayoutCSSProperties,
@@ -77,7 +92,7 @@ export default class LayoutManager {
     }
     generateStyleSheet(
         layout: Layout,
-        id = `FS_CSS_PROPERTIES_${layout.id}`
+        id = `FS_CSS_PROPERTIES_${this.cssClassPrefix}${layout.id}`
     ): HTMLStyleElement | null {
         if (!layout.cssProperties) return null;
         const stylesheet = document.head.createEl("style", {
