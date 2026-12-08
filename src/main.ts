@@ -17,6 +17,7 @@ import StatblockSettingTab from "./settings/settings";
 import type { HomebrewCreature } from "obsidian-overload";
 import type { Layout } from "./layouts/layout.types";
 import { Layout5e } from "./layouts/basic 5e/basic5e";
+import { LayoutItem5e } from "./layouts/basic 5e/basic5e-item";
 import { StatblockSuggester } from "./suggest/statblocksuggester";
 import { DefaultLayouts, ItemDefaultLayouts } from "./layouts";
 import type { StatblockData } from "index";
@@ -44,7 +45,7 @@ const DEFAULT_DATA: StatblockData = {
     itemBlockLayoutSettings: {
         defaultLayouts: {},
         layouts: [],
-        default: Layout5e.id
+        default: LayoutItem5e.id
     },
     useDice: true,
     renderDice: false,

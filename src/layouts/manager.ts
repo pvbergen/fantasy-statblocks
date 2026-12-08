@@ -147,9 +147,14 @@ export default class LayoutManager {
     public setDefaultLayout(layout: string) {
         this.#default = layout;
     }
+    /** Fallback when no default layout is set or it can't be found. */
+    public getFallbackLayout(): Layout {
+        return this.defaultLayouts?.[0] ?? Layout5e;
+    }
     public getDefaultLayout() {
         return (
-            this.getAllLayouts()?.find((l) => l.id == this.#default) ?? Layout5e
+            this.getAllLayouts()?.find((l) => l.id == this.#default) ??
+            this.getFallbackLayout()
         );
     }
     #layouts: Map<string, Layout> = new Map();

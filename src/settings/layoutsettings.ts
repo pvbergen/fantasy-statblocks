@@ -1,6 +1,5 @@
 import fastCopy from "fast-copy";
 import { Notice, Setting } from "obsidian";
-import { Layout5e } from "src/layouts";
 import type { DefaultLayout, Layout } from "src/layouts/layout.types";
 import type LayoutManager from "src/layouts/manager";
 import type StatBlockPlugin from "src/main";
@@ -164,11 +163,15 @@ export class LayoutSettings {
             .getAllLayouts()
             .find(({ id }) => id == this.manager.layoutSettings.default)
         ) {
-          this.manager.layoutSettings.default = Layout5e.id;
+          this.manager.layoutSettings.default =
+            this.manager.getFallbackLayout().id;
           await this.plugin.saveSettings();
         }
 
-        d.setValue(this.manager.layoutSettings.default ?? Layout5e.id);
+        d.setValue(
+          this.manager.layoutSettings.default ??
+            this.manager.getFallbackLayout().id
+        );
 
         d.onChange(async (v) => {
           this.manager.layoutSettings.default = v;
