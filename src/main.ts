@@ -7,7 +7,7 @@ import {
     Plugin,
     WorkspaceLeaf
 } from "obsidian";
-import { toPng } from "html-to-image";
+import { getFontEmbedCSS, toPng } from "html-to-image";
 
 import StatBlockRenderer from "./view/statblock";
 import { nanoid } from "./util/util";
@@ -63,6 +63,15 @@ const DEFAULT_DATA: StatblockData = {
 /** 1×1 transparent PNG, used for images that can't be loaded into an export. */
 const TRANSPARENT_PIXEL =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+/**
+ * html-to-image copies every computed style inline, including the used
+ * `height`. A fixed height keeps a last child's bottom margin from collapsing
+ * through its container, so e.g. the gap after the first trait of a section
+ * vanished in exports. Let containers size to their content again; empty
+ * elements (bars, spacers) keep their height.
+ */
+const EXPORT_CSS = "\n.statblock-content div:not(:empty) { height: auto !important; }";
 
 /**
  * Image-loading failures reject with a bare `Event`, which has no message.
@@ -424,13 +433,22 @@ export default class StatBlockPlugin extends Plugin {
          * variables (e.g. a theme's `--hr-image: url("data:image/svg+xml,%3Csvg…")`)
          * turned into raw `<` and broke every export.
          */
-        toPng(containerEl as HTMLElement, {
+        const options = {
             filter: filter,
-            style: { height: "100%" },
+            // The image is sized without the element's outer margin, but the
+            // copied margin would still shift the content and cut off the bottom.
+            style: { height: "100%", margin: "0" },
             // Export without an image that can't be fetched (CORS, missing
             // attachment) instead of failing.
             imagePlaceholder: TRANSPARENT_PIXEL
-        })
+        };
+        getFontEmbedCSS(containerEl as HTMLElement, options)
+            .then((fontCSS) =>
+                toPng(containerEl as HTMLElement, {
+                    ...options,
+                    fontEmbedCSS: fontCSS + EXPORT_CSS
+                })
+            )
             .then((url) => {
                 const link = document.createElement("a");
                 link.download = name + ".png";
