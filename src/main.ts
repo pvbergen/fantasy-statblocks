@@ -7,7 +7,7 @@ import {
     Plugin,
     WorkspaceLeaf
 } from "obsidian";
-import domtoimage from "dom-to-image";
+import { toPng } from "html-to-image";
 
 import StatBlockRenderer from "./view/statblock";
 import { nanoid } from "./util/util";
@@ -59,6 +59,29 @@ const DEFAULT_DATA: StatblockData = {
     defaultLayoutsIntegrated: false,
     atomicWrite: false
 };
+
+/** 1×1 transparent PNG, used for images that can't be loaded into an export. */
+const TRANSPARENT_PIXEL =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+/**
+ * Image-loading failures reject with a bare `Event`, which has no message.
+ * Say which resource failed instead of showing "undefined".
+ */
+function describeError(e: unknown): string {
+    if (e instanceof Error) return e.message;
+    if (e instanceof Event) {
+        const target = e.target as HTMLImageElement | null;
+        const src = target?.src ?? "";
+        const what = src.startsWith("data:image/svg+xml")
+            ? "the rendered statblock"
+            : src
+              ? src.slice(0, 120)
+              : "a resource";
+        return `Could not load ${what} (${e.type}). See the developer console for details.`;
+    }
+    return String(e);
+}
 
 export default class StatBlockPlugin extends Plugin {
     settings: StatblockData;
@@ -395,11 +418,19 @@ export default class StatBlockPlugin extends Plugin {
         const content =
             containerEl.querySelector<HTMLDivElement>(".statblock-content");
         if (content) delete content.style["boxShadow"];
-        domtoimage
-            .toPng(containerEl, {
-                filter: filter,
-                style: { height: "100%" }
-            })
+        /**
+         * html-to-image URI-encodes the whole SVG. dom-to-image only escaped
+         * `#` and newlines, so percent-encoded data URIs in inherited CSS
+         * variables (e.g. a theme's `--hr-image: url("data:image/svg+xml,%3Csvg…")`)
+         * turned into raw `<` and broke every export.
+         */
+        toPng(containerEl as HTMLElement, {
+            filter: filter,
+            style: { height: "100%" },
+            // Export without an image that can't be fetched (CORS, missing
+            // attachment) instead of failing.
+            imagePlaceholder: TRANSPARENT_PIXEL
+        })
             .then((url) => {
                 const link = document.createElement("a");
                 link.download = name + ".png";
@@ -409,7 +440,7 @@ export default class StatBlockPlugin extends Plugin {
             })
             .catch((e) => {
                 new Notice(
-                    `There was an error creating the image: \n\n${e.message}`
+                    `There was an error creating the image: \n\n${describeError(e)}`
                 );
                 console.error(e);
             });
