@@ -6,6 +6,7 @@ import type StatBlockPlugin from "src/main";
 import FantasyStatblockModal from "src/modal/modal";
 import { nanoid } from "src/util/util";
 import LayoutEditor from "./layout/LayoutEditor.svelte";
+import { confirmImport } from "./confirm-import";
 import type { SourceVariable } from "src/view/ui/source";
 
 export class LayoutSettings {
@@ -102,13 +103,14 @@ export class LayoutSettings {
                   layout.blocks.find(
                     (b) => b.type == "javascript"
                   ) &&
-                  !(await confirm(this.plugin))
+                  !(await confirmImport(this.plugin))
                 ) {
                   resolve();
+                  return;
                 }
-                this.manager.layoutSettings.layouts.push(
-                  this.getDuplicate(layout)
-                );
+                const imported = this.getDuplicate(layout);
+                this.manager.layoutSettings.layouts.push(imported);
+                this.manager.addLayout(imported);
                 resolve();
               } catch (e) {
                 reject(e);
