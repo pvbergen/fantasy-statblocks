@@ -34,7 +34,9 @@ export default class StatblockSettingTab extends PluginSettingTab {
     importer: Importer;
     results: Partial<Monster>[] = [];
     filter!: Setting;
-    $UI!: Creatures;
+    /** Lists of creatures and items, destroyed when rebuilt or the tab closes. */
+    $creatures?: Creatures;
+    $items?: Items;
     monsterLayoutSettings: LayoutSettings
     itemLayoutSettings: LayoutSettings
     constructor(app: App, private plugin: StatBlockPlugin) {
@@ -1038,6 +1040,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
         });
     }
     generateMonsters(containerEl: HTMLDivElement) {
+        this.$creatures?.$destroy();
         containerEl.empty();
         new Setting(containerEl).setHeading().setName("Bestiary");
         const additionalContainer = containerEl.createDiv(
@@ -1058,7 +1061,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
         const ancestor = this.containerEl.closest(".statblock-settings")!;
         const { backgroundColor, paddingTop } = getComputedStyle(ancestor);
 
-        this.$UI = new Creatures({
+        this.$creatures = new Creatures({
             target: additionalContainer,
             props: {
                 plugin: this.plugin,
@@ -1068,6 +1071,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
         });
     }
     generateItems(containerEl: HTMLDivElement) {
+        this.$items?.$destroy();
         containerEl.empty();
         new Setting(containerEl).setHeading().setName("Itemary");
         const additionalContainer = containerEl.createDiv(
@@ -1088,7 +1092,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
         const ancestor = this.containerEl.closest(".statblock-settings")!;
         const { backgroundColor, paddingTop } = getComputedStyle(ancestor);
 
-        this.$UI = new Items({
+        this.$items = new Items({
             target: additionalContainer,
             props: {
                 plugin: this.plugin,
@@ -1098,7 +1102,9 @@ export default class StatblockSettingTab extends PluginSettingTab {
         });
     }
     override hide() {
-        this.$UI.$destroy();
+        this.$creatures?.$destroy();
+        this.$items?.$destroy();
+        this.$creatures = this.$items = undefined;
     }
 }
 
