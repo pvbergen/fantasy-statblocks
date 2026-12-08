@@ -28,7 +28,7 @@ import Items from "./items/Items.svelte";
 import { EditItemModal, EditMonsterModal } from "./modal";
 import Creatures from "./creatures/Creatures.svelte";
 import { LayoutSettings } from "./layoutsettings";
-import { MonsterWatcher } from "src/watcher/monsterwatcher";
+import { Watcher } from "src/watcher/watcher";
 
 export default class StatblockSettingTab extends PluginSettingTab {
     importer: Importer;
@@ -277,7 +277,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
                     async (v) => {
                         this.plugin.settings.autoParse = v;
                         if (v) {
-                            MonsterWatcher.start();
+                            Watcher.start();
                         }
                         await this.plugin.saveSettings();
                     }
@@ -295,7 +295,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
             .addToggle((t) =>
                 t.setValue(this.plugin.settings.debug).onChange(async (v) => {
                     this.plugin.settings.debug = v;
-                    MonsterWatcher.setDebug();
+                    Watcher.setDebug();
                     await this.plugin.saveSettings();
                 })
             );
@@ -336,7 +336,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
                     if (!path || !path.length) return;
                     this.plugin.settings.paths.push(normalizePath(path));
                     await this.plugin.saveSettings();
-                    await MonsterWatcher.reparseVault();
+                    await Watcher.reparseVault();
                     await this.generateParseSettings(containerEl);
                 });
             });
@@ -349,7 +349,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
                         this.plugin.settings.paths.filter((p) => p != path);
 
                     await this.plugin.saveSettings();
-                    await MonsterWatcher.reparseVault();
+                    await Watcher.reparseVault();
                     await this.generateParseSettings(containerEl);
                 })
             );

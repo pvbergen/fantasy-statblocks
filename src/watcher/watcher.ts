@@ -17,8 +17,40 @@ import FSWorker, {
     UpdateEventMessage,
     SaveMessage,
     DebugMessage
-} from "./itemwatcher.worker";
+} from "./watcher.worker";
+import { BLOCK_NAMES, type BlockKind, type FileBlock } from "./blocks";
+import { Bestiary } from "src/bestiary/bestiary";
 import { Itemary } from "src/itemary/itemary";
+import type { Item, Monster } from "index";
+
+/** Where the parsed blocks of each kind are stored. */
+interface Store {
+    name: string;
+    get(name: string): { mtime?: number } | undefined;
+    has(name: string): boolean;
+    add(source: Monster | Item): void;
+    remove(name: string): void;
+    setResolved(resolved: boolean): void;
+}
+const STORES: Record<BlockKind, Store> = {
+    monster: {
+        name: "bestiary",
+        get: (name) => Bestiary.get(name),
+        has: (name) => Bestiary.hasCreature(name),
+        add: (source) => Bestiary.addEphemeralCreature(source as Monster),
+        remove: (name) => Bestiary.removeEphemeralCreature(name),
+        setResolved: (resolved) => Bestiary.setResolved(resolved)
+    },
+    item: {
+        name: "itemary",
+        get: (name) => Itemary.get(name),
+        has: (name) => Itemary.hasItem(name),
+        add: (source) => Itemary.addEphemeralItem(source as Item),
+        remove: (name) => Itemary.removeEphemeralItem(name),
+        setResolved: (resolved) => Itemary.setResolved(resolved)
+    }
+};
+const KINDS = Object.keys(STORES) as BlockKind[];
 
 declare global {
     interface Worker {
@@ -26,7 +58,7 @@ declare global {
     }
 }
 
-class ItemWatcherClass extends Component {
+class WatcherClass extends Component {
     announce: boolean;
     plugin: StatBlockPlugin;
     get metadataCache() {
@@ -36,7 +68,21 @@ class ItemWatcherClass extends Component {
         return this.plugin.app.vault;
     }
 
-    watchPaths: Map<string, string> = new Map();
+    /** Per kind: path of each parsed note and the name of its block. */
+    watchPaths: Record<BlockKind, Map<string, string>> = {
+        monster: new Map(),
+        item: new Map()
+    };
+    isWatched(path: string) {
+        return KINDS.some((kind) => this.watchPaths[kind].has(path));
+    }
+    /** Kinds whose blocks a note defines in its frontmatter. */
+    getFlaggedKinds(frontmatter: Record<string, any> | undefined) {
+        return KINDS.filter((kind) => frontmatter?.[BLOCK_NAMES[kind]]);
+    }
+    setResolved(resolved: boolean) {
+        for (const kind of KINDS) STORES[kind].setResolved(resolved);
+    }
 
     workers: FSWorker[] = [];
     index = 0;
@@ -63,12 +109,16 @@ class ItemWatcherClass extends Component {
                 if (!this.plugin.settings.autoParse) return;
                 const { frontmatter } =
                     this.metadataCache.getFileCache(file) ?? {};
-                if (!frontmatter || !frontmatter.itemblock) {
-                    if (this.watchPaths.has(file.path)) {
-                        this.delete(file.path);
+                const flagged = this.getFlaggedKinds(frontmatter);
+                for (const kind of KINDS) {
+                    if (
+                        !flagged.includes(kind) &&
+                        this.watchPaths[kind].has(file.path)
+                    ) {
+                        this.delete(file.path, kind);
                     }
-                    return;
                 }
+                if (!flagged.length) return;
                 if (this.plugin.settings.debug)
                     console.debug(`Fantasy Statblocks: Reparsing ${file.name}`);
                 this.parsePath(file);
@@ -82,7 +132,7 @@ class ItemWatcherClass extends Component {
             this.vault.on("rename", async (abstractFile, oldPath) => {
                 if (!this.plugin.settings.autoParse) return;
                 if (!(abstractFile instanceof TFile)) return;
-                if (!this.watchPaths.has(oldPath)) return;
+                if (!this.isWatched(oldPath)) return;
 
                 if (this.plugin.settings.debug)
                     console.debug(
@@ -98,7 +148,7 @@ class ItemWatcherClass extends Component {
             this.vault.on("delete", (abstractFile) => {
                 if (!this.plugin.settings.autoParse) return;
                 if (!(abstractFile instanceof TFile)) return;
-                if (!this.watchPaths.has(abstractFile.path)) return;
+                if (!this.isWatched(abstractFile.path)) return;
                 this.delete(abstractFile.path);
             })
         );
@@ -143,20 +193,21 @@ class ItemWatcherClass extends Component {
                 "message",
                 async (evt: MessageEvent<UpdateEventMessage>) => {
                     if (evt.data.type == "update") {
-                        let { item, path } = evt.data.data;
+                        let { kind, source, path } = evt.data.data;
+                        const store = STORES[kind];
 
-                        let update = Itemary.hasItem(item.name);
-                        item.path = path;
+                        let update = store.has(source.name);
+                        source.path = path;
 
-                        Itemary.addEphemeralItem(item);
+                        store.add(source);
 
-                        this.watchPaths.set(path, item.name);
+                        this.watchPaths[kind].set(path, source.name);
 
                         if (this.plugin.settings.debug)
                             console.debug(
                                 `Fantasy Statblocks: ${
                                     update ? "Updated" : "Added"
-                                } ${item.name}`
+                                } ${source.name}`
                             );
                     }
                 }
@@ -175,7 +226,7 @@ class ItemWatcherClass extends Component {
 
         this.plugin.app.workspace.onLayoutReady(() => {
             if (!this.plugin.settings.autoParse) {
-                Itemary.setResolved(true);
+                this.setResolved(true);
                 return;
             }
             this.start(true);
@@ -197,19 +248,24 @@ class ItemWatcherClass extends Component {
             new Notice("Fantasy Statblocks: Frontmatter Parsing complete.");
             this.announce = false;
         }
-        Itemary.setResolved(true);
+        this.setResolved(true);
     }
-    async delete(path: string) {
-        Itemary.removeEphemeralItem(this.watchPaths.get(path));
-        this.watchPaths.delete(path);
-        if (this.plugin.settings.debug)
-            console.debug(
-                `Fantasy Statblocks: Removing '${path}' from bestiary`
-            );
+    /** Removes the blocks of a note, of one kind or of all kinds. */
+    async delete(path: string, kind?: BlockKind) {
+        for (const k of kind ? [kind] : KINDS) {
+            const name = this.watchPaths[k].get(path);
+            if (name == null) continue;
+            STORES[k].remove(name);
+            this.watchPaths[k].delete(path);
+            if (this.plugin.settings.debug)
+                console.debug(
+                    `Fantasy Statblocks: Removing '${path}' from ${STORES[k].name}`
+                );
+        }
     }
     startTime: number;
     start(announce = false) {
-        Itemary.setResolved(false);
+        this.setResolved(false);
         this.announce = announce;
         this.startTime = Date.now();
         console.info("Fantasy Statblocks: Starting Frontmatter Parsing.");
@@ -261,30 +317,33 @@ class ItemWatcherClass extends Component {
         }
     }
     async getFileInformation(file: TFile): Promise<FileCacheMessage | null> {
-        if (this.watchPaths.has(file.path)) {
-            const item = Itemary.get(this.watchPaths.get(file.path));
-
-            if (item?.mtime == file.stat.mtime) return null;
-        }
-
         const cache = this.plugin.app.metadataCache.getFileCache(file);
-        if (!cache?.frontmatter?.itemblock) return null;
-        if (
-            cache?.frontmatter?.itemblock !== true &&
-            cache?.frontmatter?.itemblock !== "true" &&
-            cache?.frontmatter?.itemblock !== "inline"
-        )
-            return null;
+        const blocks: FileBlock[] = [];
+        for (const kind of KINDS) {
+            const flag = cache?.frontmatter?.[BLOCK_NAMES[kind]];
+            if (flag !== true && flag !== "true" && flag !== "inline") continue;
+            blocks.push({
+                kind,
+                mode: flag == "inline" ? "inline" : "frontmatter"
+            });
+        }
+        /** Skip notes whose blocks are all parsed and unchanged. */
+        const upToDate = blocks.every(({ kind }) => {
+            const name = this.watchPaths[kind].get(file.path);
+            return (
+                name != null &&
+                STORES[kind].get(name)?.mtime == file.stat.mtime
+            );
+        });
+        if (!blocks.length || upToDate) return null;
+
         const content = await this.plugin.app.vault.cachedRead(file);
         const info = getFrontMatterInfo(content);
 
         return {
             type: "file",
             data: {
-                itemblock:
-                    cache.frontmatter.itemblock == "inline"
-                        ? "inline"
-                        : "frontmatter",
+                blocks,
                 content,
                 info,
                 file: {
@@ -318,4 +377,4 @@ class ItemWatcherClass extends Component {
     }
 }
 
-export const ItemWatcher = new ItemWatcherClass();
+export const Watcher = new WatcherClass();

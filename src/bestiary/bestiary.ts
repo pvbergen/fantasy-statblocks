@@ -1,7 +1,6 @@
 import fastCopy from "fast-copy";
 import type { Monster } from "index";
 import type StatBlockPlugin from "src/main";
-import { MonsterWatcher } from "src/watcher/monsterwatcher";
 import { BESTIARY_BY_NAME } from "./srd-bestiary";
 import { stringify } from "src/util/util";
 import type { EventRef, Events, Workspace } from "obsidian";
@@ -125,17 +124,6 @@ class BestiaryClass {
         this.registerSorter("name", (a, b) => a.name.localeCompare(b.name));
 
         this.#events = plugin.app.workspace;
-
-        MonsterWatcher.initialize(plugin).load();
-
-        plugin.addCommand({
-            id: "parse-frontmatter",
-            name: "Parse Frontmatter for Creatures",
-            callback: () => {
-                MonsterWatcher.start(true);
-            }
-        });
-        plugin.register(() => MonsterWatcher.unload());
 
         plugin.registerEvent(
             plugin.app.workspace.on("fantasy-statblocks:srd-change", (srd) => {
