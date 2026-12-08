@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSourceStore, getSourceVariable } from "./source";
     import Traits from "./Traits.svelte";
     import Heading from "./Heading.svelte";
     import PropertyLine from "./PropertyLine.svelte";
@@ -20,7 +21,6 @@
     import type { Item, Monster, Trait } from "index";
     import { Linkifier } from "src/parser/linkify";
     import Action from "./Action.svelte";
-    import type { Writable } from "svelte/store";
 
     const dispatch = createEventDispatcher();
 
@@ -35,10 +35,8 @@
 
     export let plugin: StatBlockPlugin;
 
-    let store = getContext<Writable<Monster|Item>>("monster");
-    if (store == undefined) {
-        store = getContext<Writable<Monster|Item>>("item");
-    }
+    const store = getSourceStore();
+    const sourceVariable = getSourceVariable();
     let source = $store;
     store.subscribe((m) => (source = m));
     const ensureColon = (header: string) => {
@@ -194,7 +192,7 @@
                     const funct = (frame.contentWindow as any).Function;
                     let parsed: boolean = false;
                     try {
-                        const func = new funct("source", "plugin", condition);
+                        const func = new funct(sourceVariable, "plugin", condition);
                         parsed = func.call(undefined, source, plugin) ?? false;
                     } catch (e) {
                         console.error(e);
@@ -464,7 +462,7 @@
                         props: {
                             name: "",
                             desc: item.subheadingText.replace(
-                                /\{\{source\}\}/g,
+                                /\{\{(?:monster|item)\}\}/g,
                                 source.name
                             ),
                             property: "trait-subheading",
