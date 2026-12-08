@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSourceVariable } from "./source";
     import type { Item, Monster } from "index";
     import type { TableItem } from "src/layouts/layout.types";
     import { slugify, stringify } from "src/util/util";
@@ -6,6 +7,7 @@
 
     export let source: Monster | Item;
     export let item: TableItem;
+    const sourceVariable = getSourceVariable();
 
     function getMod(stat: number) {
         if (typeof stat != "number") return ``;
@@ -20,7 +22,7 @@
             const func = item.modifier.contains("return")
                 ? item.modifier
                 : `return ${item.modifier}`;
-            const customMod = new Function("stat", "source", func);
+            const customMod = new Function("stat", sourceVariable, func);
             mod = customMod(stat, source);
         }
         return `${mod >= 0 ? "+" : "-"}${Math.abs(mod)}`;

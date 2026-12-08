@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { ITEM_STORE_CONTEXT } from "./ui/source";
     import type { Item } from "index";
     import {
         debounce,
@@ -57,7 +58,7 @@
     setContext<StatBlockPlugin>("plugin", plugin);
     setContext<boolean>("tryToRenderLinks", plugin.settings.tryToRenderLinks);
     setContext<string>("context", context);
-    setContext<Writable<Partial<Item>>>("item", itemStore);
+    setContext<Writable<Partial<Item>>>(ITEM_STORE_CONTEXT, itemStore);
     setContext<boolean>("dice", canDice);
     setContext<boolean>("render", canRender);
     setContext<ItemBlockRenderer>("renderer", renderer);

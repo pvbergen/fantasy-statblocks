@@ -1,11 +1,13 @@
 import type { DiceParsing, Layout, ParsedDice } from "src/layouts/layout.types";
 import { nanoid } from "../util/util";
 import type { Item, Monster } from "index";
+import type { SourceVariable } from "src/view/ui/source";
 
 export function parseForDice(
     layout: Layout,
     property: string,
-    source: Monster | Item
+    source: Monster | Item,
+    sourceVariable: SourceVariable = "monster"
 ): ParsedDice[] {
     const regexes: Map<string, RegExp> = new Map();
     const parsers: Map<string, Function> = new Map();
@@ -13,13 +15,13 @@ export function parseForDice(
     for (const entry of diceParsing) {
         regexes.set(entry.id, new RegExp(entry.regex));
         let scoped = `
-let anon = (original, matches, source) => {
+let anon = (original, matches, ${sourceVariable}) => {
     if (!matches || !matches.length) return original;
     ${entry.parser};
 }
 let result;
 try {
-    result = anon(original, matches, source);
+    result = anon(original, matches, ${sourceVariable});
 } catch(e) {
     console.error(e);
     result = original;
@@ -27,7 +29,7 @@ try {
     return result;
 }
         `;
-        const func = new Function("original", "matches", "source", scoped);
+        const func = new Function("original", "matches", sourceVariable, scoped);
         parsers.set(entry.id, func);
     }
 

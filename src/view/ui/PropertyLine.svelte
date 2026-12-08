@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSourceVariable } from "./source";
     import type { Item, Monster } from "../../../index";
     import { Notice } from "obsidian";
     import type { PropertyItem } from "../../layouts/layout.types";
@@ -7,6 +8,7 @@
 
     export let source: Monster | Item;
     export let item: PropertyItem;
+    const sourceVariable = getSourceVariable();
 
     let property = stringify(source[item.properties[0]], 0, ", ", false);
     let display = item.display ?? item.properties[0];
@@ -15,7 +17,7 @@
         try {
             const frame = document.body.createEl("iframe");
             const funct = (frame.contentWindow as any).Function;
-            const func = new funct("source", item.callback);
+            const func = new funct(sourceVariable, item.callback);
             property = func.call(undefined, source) ?? property;
             document.body.removeChild(frame);
         } catch (e) {

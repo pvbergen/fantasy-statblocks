@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSourceStore, getSourceVariable } from "./source";
     import { MarkdownRenderer, Notice } from "obsidian";
     import type { Layout, MarkdownableItem } from "src/layouts/layout.types";
     import type StatBlockPlugin from "src/main";
@@ -8,7 +9,6 @@
     import type { Item, Monster } from "index";
     import { Linkifier } from "src/parser/linkify";
     import { parseForDice } from "src/parser/dice-parsing";
-    import type { Writable } from "svelte/store";
     import { stringify } from "src/util/util";
 
     export let property: string;
@@ -24,10 +24,8 @@
     let canDice = getContext<boolean>("dice");
 
     let parseDice = item.dice;
-    let store = getContext<Writable<Monster|Item>>("monster");
-    if (store == undefined) {
-        store = getContext<Writable<Monster|Item>>("item");
-    }
+    const store = getSourceStore();
+    const sourceVariable = getSourceVariable();
     let source = $store;
     store.subscribe((m) => (source = m));
     let plugin = getContext<StatBlockPlugin>("plugin");
@@ -42,7 +40,12 @@
         ) {
             split = [{ text: source[item.diceProperty] as string }];
         } else {
-            const parsed = parseForDice(layout, stringify(property), source);
+            const parsed = parseForDice(
+                layout,
+                stringify(property),
+                source,
+                sourceVariable
+            );
             if (Array.isArray(parsed)) {
                 split = parsed;
             } else {
@@ -54,7 +57,7 @@
         try {
             const frame = document.body.createEl("iframe");
             const funct = (frame.contentWindow as any).Function;
-            const func = new funct("source", "property", item.diceCallback);
+            const func = new funct(sourceVariable, "property", item.diceCallback);
             const parsed = func.call(undefined, source, property) ?? property;
             document.body.removeChild(frame);
             if (Array.isArray(parsed)) {

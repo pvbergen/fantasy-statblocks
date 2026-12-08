@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSourceVariable } from "./source";
     import type { Item, Monster } from "index";
     import { Notice } from "obsidian";
     import type { SavesItem } from "src/layouts/layout.types";
@@ -7,6 +8,7 @@
 
     export let source: Monster | Item;
     export let item: SavesItem;
+    const sourceVariable = getSourceVariable();
 
     function getMod(value: number) {
         return `${value >= 0 ? "+" : ""}${value}`;
@@ -21,7 +23,7 @@
         try {
             const frame = document.body.createEl("iframe");
             const funct = (frame.contentWindow as any).Function;
-            const func = new funct("source", "property", item.callback);
+            const func = new funct(sourceVariable, "property", item.callback);
             arr = arr.map((save) => func.call(undefined, source, save) ?? save);
             document.body.removeChild(frame);
         } catch (e) {

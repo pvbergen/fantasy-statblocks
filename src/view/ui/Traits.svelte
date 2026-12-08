@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSourceVariable } from "./source";
     import type { SpellsItem, TraitsItem } from "src/layouts/layout.types";
     import { slugify } from "src/util/util";
 
@@ -13,11 +14,12 @@
     export let property: string = "";
     export let item: TraitsItem | SpellsItem;
     export let source: Monster | Item;
+    const sourceVariable = getSourceVariable();
     if (item.callback) {
         try {
             const frame = document.body.createEl("iframe");
             const funct = (frame.contentWindow as any).Function;
-            const func = new funct("source", "property", item.callback);
+            const func = new funct(sourceVariable, "property", item.callback);
             desc = func.call(undefined, source, trait) ?? desc;
             document.body.removeChild(frame);
         } catch (e) {
