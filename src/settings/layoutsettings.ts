@@ -87,7 +87,7 @@ export class LayoutSettings {
                 layout.id = nanoid();
 
                 if (
-                  !this.manager.layoutSettings.alwaysImport &&
+                  !this.plugin.settings.alwaysImport &&
                   layout.blocks.find(
                     (b) => b.type == "javascript"
                   ) &&
@@ -181,9 +181,9 @@ export class LayoutSettings {
       .setDesc("Show advanced options when editing layout blocks.")
       .addToggle((t) =>
         t
-          .setValue(this.manager.layoutSettings.showAdvanced)
+          .setValue(this.plugin.settings.showAdvanced)
           .onChange(async (v) => {
-            this.manager.layoutSettings.showAdvanced = v;
+            this.plugin.settings.showAdvanced = v;
             await this.plugin.saveSettings();
           })
       );

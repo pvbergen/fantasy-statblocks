@@ -183,6 +183,8 @@ export interface StatblockData {
     useDice: boolean;
     renderDice: boolean;
     export: boolean;
+    showAdvanced: boolean;
+    alwaysImport: boolean;
     version: {
         major: number;
         minor: number;
@@ -203,8 +205,6 @@ export interface LayoutSettings {
     defaultLayouts: Record<string, DefaultLayout>;
     layouts: Layout[];
     default: string;
-    showAdvanced: boolean;
-    alwaysImport: boolean;
 }
 
 declare global {
