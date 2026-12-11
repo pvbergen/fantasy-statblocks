@@ -126,7 +126,11 @@
         layout,
         sourcePath: context,
         params: renderer.params ?? {},
-        containerEl: renderer.containerEl
+        containerEl: renderer.containerEl,
+        preview:
+            "preview" in renderer
+                ? (changes) => (renderer as StatBlockRenderer).preview(changes)
+                : undefined
     });
 
     /** Built on every click, so items registered by other plugins after load appear. */

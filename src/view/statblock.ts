@@ -385,6 +385,26 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
     }
 
     $ui!: Statblock;
+
+    /**
+     * Shows the creature with changed frontmatter keys without saving them
+     * (`undefined` deletes a key), or as defined again with `null`. Only for
+     * creatures from the bestiary (code block `creature`/`monster`).
+     */
+    async preview(changes: Record<string, unknown> | null) {
+        const name = this.params.creature ?? this.params.monster;
+        const defined = name ? Bestiary.get(name) : null;
+        if (!defined || !this.$ui) return;
+        const creature: Record<string, unknown> = fastCopy(defined);
+        for (const [key, value] of Object.entries(changes ?? {})) {
+            if (value === undefined) delete creature[key];
+            else creature[key] = fastCopy(value);
+        }
+        this.monster = creature as Monster;
+        this.monster = await this.build();
+        this.$ui.$set({ source: this.monster });
+    }
+
     onunload() {
         // Lets the component clean up (resize observer, render callbacks).
         this.$ui?.$destroy();

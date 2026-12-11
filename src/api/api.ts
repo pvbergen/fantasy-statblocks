@@ -49,6 +49,12 @@ export interface StatblockRenderContext {
     params: Partial<StatblockParameters | ItemblockParameters>;
     /** Element the block is rendered into. Stays the same across re-renders. */
     containerEl: HTMLElement;
+    /**
+     * Re-renders with changed frontmatter keys of the creature, without
+     * saving (`undefined` deletes a key); `null` shows it as defined again.
+     * Statblocks of bestiary creatures only.
+     */
+    preview?: (changes: Record<string, unknown> | null) => Promise<void>;
 }
 
 export type StatblockMenuCallback = (
