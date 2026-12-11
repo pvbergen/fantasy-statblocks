@@ -34,6 +34,11 @@
     export const targets: HTMLElement[] = [];
 
     export let plugin: StatBlockPlugin;
+    /**
+     * Render blocks without data as placeholders (`.statblock-empty`), e.g.
+     * for an editor; set through the render context's `setShowEmpty`.
+     */
+    export let showEmpty = false;
 
     const store = getSourceStore();
     const sourceVariable = getSourceVariable();
@@ -115,14 +120,41 @@
         }
     };
 
+    /** Placeholder for a block without data (only with `showEmpty`). */
+    const placeholderFor = (
+        item: StatblockItem,
+        target: HTMLElement
+    ): HTMLElement[] => {
+        const props = "properties" in item ? (item.properties ?? []) : [];
+        const label =
+            ("heading" in item && item.heading?.trim()) ||
+            ("display" in item && item.display?.trim()) ||
+            (props[0] ?? item.type)
+                .replace(/([a-z])([A-Z])/g, "$1 $2")
+                .replace(/[_-]+/g, " ")
+                .replace(/^\w/, (c: string) => c.toUpperCase());
+        target.addClass("statblock-empty");
+        const line = target.createDiv("statblock-empty-placeholder");
+        line.createSpan({ cls: "property-name", text: label });
+        line.createSpan({ cls: "statblock-empty-value", text: " —" });
+        return [target];
+    };
+
     const getElementForStatblockItem = (
         item: StatblockItem,
         params: ContainerAndClasses = {}
     ): HTMLElement[] => {
-        if (!checkConditioned(item)) {
-            return [];
-        }
         const { container, classes } = params;
+        if (!checkConditioned(item)) {
+            if (!showEmpty) return [];
+            // Containers render their children, which show placeholders.
+            if (!("nested" in item) && item.type != "ifelse") {
+                return placeholderFor(
+                    item,
+                    createDivForStatblockItem(item, { container, classes })
+                );
+            }
+        }
         const targets: HTMLElement[] = [];
         const target = createDivForStatblockItem(item, { container, classes });
         context.set("item", item);
@@ -323,7 +355,9 @@
                     item.properties[0]
                 ] as Spell[];
 
-                if (!Array.isArray(blocks) || !blocks.length) return [];
+                if (!Array.isArray(blocks) || !blocks.length) {
+                    return showEmpty ? placeholderFor(item, target) : [];
+                }
                 let spellBlocks: Array<SpellBlock> = blocks.reduce<
                     SpellBlock[]
                 >((acc, current) => {
@@ -451,7 +485,9 @@
             }
             case "traits": {
                 const blocks: Trait[] = source[item.properties[0]] as Trait[];
-                if (!Array.isArray(blocks) || !blocks.length) return [];
+                if (!Array.isArray(blocks) || !blocks.length) {
+                    return showEmpty ? placeholderFor(item, target) : [];
+                }
 
                 const firstElement = createDivForStatblockItem(item, {
                     container: target

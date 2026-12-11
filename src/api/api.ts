@@ -55,6 +55,12 @@ export interface StatblockRenderContext {
      * Statblocks of bestiary creatures only.
      */
     preview?: (changes: Record<string, unknown> | null) => Promise<void>;
+    /**
+     * Shows layout blocks without data as placeholders (elements with the
+     * class `statblock-empty`), e.g. so an editor can offer them. Statblocks
+     * only.
+     */
+    setShowEmpty?: (show: boolean) => void;
 }
 
 export type StatblockMenuCallback = (

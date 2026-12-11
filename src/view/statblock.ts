@@ -405,6 +405,15 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
         this.$ui.$set({ source: this.monster });
     }
 
+    /** Placeholders for blocks without data, e.g. while editing. */
+    showEmpty = false;
+    setShowEmpty(show: boolean) {
+        if (this.showEmpty == show) return;
+        this.showEmpty = show;
+        // A new source object re-renders the blocks.
+        this.$ui?.$set({ showEmpty: show, source: { ...this.monster } });
+    }
+
     onunload() {
         // Lets the component clean up (resize observer, render callbacks).
         this.$ui?.$destroy();
@@ -423,6 +432,7 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
                 plugin: this.plugin,
                 renderer: this,
                 canSave: this.canSave,
+                showEmpty: this.showEmpty,
                 icons: this.icons ?? true
             }
         });

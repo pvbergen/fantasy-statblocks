@@ -38,6 +38,8 @@
     export let layout: Layout;
     export let canSave: boolean = true;
     export let icons = true;
+    /** Show blocks without data as placeholders (see ColumnContainer). */
+    export let showEmpty = false;
 
     const sourceStore = writable(source);
     $: $sourceStore = source;
@@ -130,6 +132,10 @@
         preview:
             "preview" in renderer
                 ? (changes) => (renderer as StatBlockRenderer).preview(changes)
+                : undefined,
+        setShowEmpty:
+            "setShowEmpty" in renderer
+                ? (show) => (renderer as StatBlockRenderer).setShowEmpty(show)
                 : undefined
     });
 
@@ -229,6 +235,7 @@
                             {classes}
                             {layout}
                             {plugin}
+                            {showEmpty}
                             on:save
                             on:export
                         />
