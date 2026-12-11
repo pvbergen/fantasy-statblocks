@@ -342,6 +342,9 @@
         --active-saves-line-height: var(--statblock-saves-line-height);
 
         --active-spells-font-style: var(--statblock-spells-font-style);
+        --active-spells-level-font-style: var(
+            --statblock-spells-level-font-style
+        );
 
         --active-subheading-font: var(--statblock-subheading-font);
         --active-subheading-font-color: var(--statblock-subheading-font-color);
