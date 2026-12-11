@@ -18,6 +18,7 @@
     } from "svelte";
     import { type Writable, writable } from "svelte/store";
     import type StatBlockRenderer from "./statblock";
+    import type { StatblockRenderContext } from "src/api/api";
     import type ItemBlockRenderer from "./itemblock";
     import { ITEM_STORE_CONTEXT, type SourceVariable } from "./ui/source";
 
@@ -102,18 +103,32 @@
     );
     const observer = new ResizeObserver(onResize);
 
+    let removed: (() => void) | null = null;
     onMount(() => {
         onResize();
         observer.observe(container);
+        removed = plugin.api.notifyRendered(renderContext());
     });
 
     onDestroy(() => {
         observer.disconnect();
+        removed?.();
     });
 
     const iconsEl = (node: HTMLElement) => {
         new ExtraButtonComponent(node).setIcon("vertical-three-dots");
     };
+    /** What other plugins get to know about this block (see API). */
+    const renderContext = (): StatblockRenderContext => ({
+        kind,
+        name: source.name ?? "",
+        source,
+        layout,
+        sourcePath: context,
+        params: renderer.params ?? {},
+        containerEl: renderer.containerEl
+    });
+
     /** Built on every click, so items registered by other plugins after load appear. */
     const buildMenu = () => {
         const menu = new Menu();
@@ -156,15 +171,7 @@
                         reset.set(false);
                     })
             );
-        plugin.api.addRegisteredMenuItems(menu, {
-            kind,
-            name: source.name ?? "",
-            source,
-            layout,
-            sourcePath: context,
-            params: renderer.params ?? {},
-            containerEl: renderer.containerEl
-        });
+        plugin.api.addRegisteredMenuItems(menu, renderContext());
         return menu;
     };
     const showMenu = (evt: MouseEvent) => {

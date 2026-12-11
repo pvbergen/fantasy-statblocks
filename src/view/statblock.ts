@@ -385,6 +385,10 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
     }
 
     $ui!: Statblock;
+    onunload() {
+        // Lets the component clean up (resize observer, render callbacks).
+        this.$ui?.$destroy();
+    }
     async init() {
         this.containerEl.empty();
         this.monster = (await this.build()) as Monster;

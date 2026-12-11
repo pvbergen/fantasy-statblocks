@@ -56,9 +56,23 @@ export type StatblockMenuCallback = (
     context: StatblockRenderContext
 ) => void;
 
+/**
+ * Called when a statblock or itemblock is rendered. May return a function
+ * that is called when it is removed again.
+ */
+export type StatblockRenderCallback = (
+    context: StatblockRenderContext
+) => void | (() => void);
+
 export class API {
     #plugin: StatBlockPlugin;
     #menuCallbacks: Set<StatblockMenuCallback> = new Set();
+    #renderCallbacks: Set<StatblockRenderCallback> = new Set();
+    /** Rendered blocks and the cleanups of render callbacks per block. */
+    #rendered: Map<
+        StatblockRenderContext,
+        Map<StatblockRenderCallback, () => void>
+    > = new Map();
     constructor(plugin: StatBlockPlugin) {
         this.#plugin = plugin;
     }
@@ -217,6 +231,59 @@ export class API {
                 console.error("Fantasy Statblocks: menu callback failed", e);
             }
         }
+    }
+
+    /**
+     * Get notified when a statblock or itemblock is rendered, including the
+     * ones already rendered when registering. The callback may return a
+     * function that is called when the block is removed.
+     *
+     * @returns A function that removes the callback (and runs its cleanups).
+     */
+    onRender(callback: StatblockRenderCallback): () => void {
+        this.#renderCallbacks.add(callback);
+        for (const [context, cleanups] of this.#rendered) {
+            this.#runRenderCallback(callback, context, cleanups);
+        }
+        return () => {
+            this.#renderCallbacks.delete(callback);
+            for (const cleanups of this.#rendered.values()) {
+                cleanups.get(callback)?.();
+                cleanups.delete(callback);
+            }
+        };
+    }
+
+    #runRenderCallback(
+        callback: StatblockRenderCallback,
+        context: StatblockRenderContext,
+        cleanups: Map<StatblockRenderCallback, () => void>
+    ) {
+        try {
+            const cleanup = callback(context);
+            if (typeof cleanup == "function") cleanups.set(callback, cleanup);
+        } catch (e) {
+            console.error("Fantasy Statblocks: render callback failed", e);
+        }
+    }
+
+    /** @internal Called when a block is rendered; returns its removal handler. */
+    notifyRendered(context: StatblockRenderContext): () => void {
+        const cleanups = new Map<StatblockRenderCallback, () => void>();
+        this.#rendered.set(context, cleanups);
+        for (const callback of this.#renderCallbacks) {
+            this.#runRenderCallback(callback, context, cleanups);
+        }
+        return () => {
+            this.#rendered.delete(context);
+            for (const cleanup of cleanups.values()) {
+                try {
+                    cleanup();
+                } catch (e) {
+                    console.error("Fantasy Statblocks: render cleanup failed", e);
+                }
+            }
+        };
     }
 
     /** All layouts (built-in and custom) of statblocks or itemblocks. */

@@ -371,6 +371,10 @@ export default class ItemBlockRenderer extends MarkdownRenderChild {
     }
 
     $ui!: Statblock;
+    onunload() {
+        // Lets the component clean up (resize observer, render callbacks).
+        this.$ui?.$destroy();
+    }
     async init() {
         this.containerEl.empty();
         this.item = (await this.build()) as Item;
