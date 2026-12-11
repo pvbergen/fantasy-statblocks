@@ -126,13 +126,18 @@
         target: HTMLElement
     ): HTMLElement[] => {
         const props = "properties" in item ? (item.properties ?? []) : [];
+        const words = (name: string) =>
+            name
+                .replace(/([a-z])([A-Z])/g, "$1 $2")
+                .replace(/[_-]+/g, " ")
+                .toLowerCase();
         const label =
             ("heading" in item && item.heading?.trim()) ||
             ("display" in item && item.display?.trim()) ||
-            (props[0] ?? item.type)
-                .replace(/([a-z])([A-Z])/g, "$1 $2")
-                .replace(/[_-]+/g, " ")
-                .replace(/^\w/, (c: string) => c.toUpperCase());
+            (props.length ? props.map(words).join(", ") : item.type).replace(
+                /^\w/,
+                (c: string) => c.toUpperCase()
+            );
         target.addClass("statblock-empty");
         const line = target.createDiv("statblock-empty-placeholder");
         line.createSpan({ cls: "property-name", text: label });

@@ -436,6 +436,11 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
                 icons: this.icons ?? true
             }
         });
+        // Render callbacks run while the component is created (onMount) and
+        // may turn on placeholders before this.$ui is set.
+        if (this.showEmpty) {
+            this.$ui.$set({ showEmpty: true, source: { ...this.monster } });
+        }
         this.$ui.$on("save", async () => {
             if (
                 Bestiary.hasCreature(this.monster.name) &&
