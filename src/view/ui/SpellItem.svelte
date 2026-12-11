@@ -37,6 +37,9 @@
         margin-bottom: revert;
     }
     .spells {
-        font-style: italic;
+        font-style: var(--active-spells-font-style, italic);
+    }
+    .spell-level {
+        font-style: var(--active-spells-level-font-style, normal);
     }
 </style>
