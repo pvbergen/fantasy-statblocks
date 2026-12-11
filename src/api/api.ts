@@ -1,6 +1,8 @@
 import fastCopy from "fast-copy";
 import type { Monster } from "index";
-import { Component, MarkdownRenderer } from "obsidian";
+import { Component, MarkdownRenderer, type Menu } from "obsidian";
+import type { Item, StatblockParameters, ItemblockParameters } from "index";
+import type { Layout } from "src/layouts/layout.types";
 import type { HomebrewCreature } from "obsidian-overload";
 import { Bestiary } from "src/bestiary/bestiary";
 import type StatBlockPlugin from "src/main";
@@ -26,8 +28,37 @@ declare module "obsidian" {
         ): EventRef;
     }
 }
+/**
+ * A rendered statblock or itemblock, as handed to other plugins.
+ *
+ * Rendered blocks carry `data-statblock-block` (layout block id) and
+ * `data-statblock-block-type`; trait entries also carry `data-statblock-trait`
+ * (index in the rendered trait list).
+ */
+export interface StatblockRenderContext {
+    kind: "monster" | "item";
+    /** Name of the rendered creature or item. */
+    name: string;
+    /** The fully built creature or item, as rendered. */
+    source: Partial<Monster | Item>;
+    /** Layout used to render it. */
+    layout: Layout;
+    /** Path of the note that contains the rendered block. */
+    sourcePath: string;
+    /** Parameters given in the code block (e.g. `creature`, `layout`). */
+    params: Partial<StatblockParameters | ItemblockParameters>;
+    /** Element the block is rendered into. Stays the same across re-renders. */
+    containerEl: HTMLElement;
+}
+
+export type StatblockMenuCallback = (
+    menu: Menu,
+    context: StatblockRenderContext
+) => void;
+
 export class API {
     #plugin: StatBlockPlugin;
+    #menuCallbacks: Set<StatblockMenuCallback> = new Set();
     constructor(plugin: StatBlockPlugin) {
         this.#plugin = plugin;
     }
@@ -165,6 +196,51 @@ export class API {
      */
     onIndexUpdated(index: string, callback: () => void): () => void {
         return Bestiary.onIndexUpdated(index, callback);
+    }
+
+    /**
+     * Add items to the ⋮ menu of every rendered statblock and itemblock.
+     *
+     * @returns A function that removes the callback again.
+     */
+    registerMenuItems(callback: StatblockMenuCallback): () => void {
+        this.#menuCallbacks.add(callback);
+        return () => this.#menuCallbacks.delete(callback);
+    }
+
+    /** @internal Called by the statblock menu. */
+    addRegisteredMenuItems(menu: Menu, context: StatblockRenderContext) {
+        for (const callback of this.#menuCallbacks) {
+            try {
+                callback(menu, context);
+            } catch (e) {
+                console.error("Fantasy Statblocks: menu callback failed", e);
+            }
+        }
+    }
+
+    /** All layouts (built-in and custom) of statblocks or itemblocks. */
+    getLayouts(kind: "monster" | "item" = "monster"): Layout[] {
+        return this.#plugin.getLayoutManager(kind).getAllLayouts();
+    }
+
+    /**
+     * Path of the note a bestiary creature was parsed from, or null if it
+     * doesn't come from a note (SRD, imported into settings).
+     */
+    getCreaturePath(name: string): string | null {
+        const creature = Bestiary.get(name) as
+            | (Partial<Monster> & { path?: string })
+            | undefined;
+        return creature?.path ?? null;
+    }
+
+    /**
+     * The creature followed by everything it extends, nearest first
+     * (`[creature, parent, grandparent, …]`), as defined (not merged).
+     */
+    getExtensions(creature: Partial<Monster>): Partial<Monster>[] {
+        return Bestiary.getExtensions(creature, new Set());
     }
 
     isResolved(): boolean {

@@ -88,7 +88,7 @@
         item: StatblockItem,
         params: ContainerAndClasses = {}
     ) => {
-        return params.container
+        const div = params.container
             ? params.container.createDiv(
                   `statblock-item-container ${slugify(item.type)}-container ${(
                       params.classes ?? []
@@ -99,6 +99,20 @@
                       params.classes ?? []
                   ).join(" ")}`
               );
+        tagBlock(div, item);
+        return div;
+    };
+
+    /**
+     * Marks an element with the id of the layout block it renders, so other
+     * plugins (e.g. an editor) can map rendered elements back to the layout.
+     * Nested blocks are tagged first and keep their own id.
+     */
+    const tagBlock = (el: HTMLElement, item: StatblockItem) => {
+        if (el && !el.dataset.statblockBlock) {
+            el.dataset.statblockBlock = item.id;
+            el.dataset.statblockBlockType = item.type;
+        }
     };
 
     const getElementForStatblockItem = (
@@ -478,10 +492,12 @@
                 }
                 try {
                     if (blocks.length > 0) {
+                        const firstProp = firstElement.createDiv(
+                            `statblock-item-container statblock-trait-prop`
+                        );
+                        firstProp.dataset.statblockTrait = "0";
                         new Traits({
-                            target: firstElement.createDiv(
-                                `statblock-item-container statblock-trait-prop`
-                            ),
+                            target: firstProp,
                             props: {
                                 name: blocks[0].name,
                                 desc: blocks[0].desc,
@@ -499,6 +515,7 @@
                             ).createDiv(
                                 `statblock-item-container statblock-trait-prop`
                             );
+                            prop.dataset.statblockTrait = `${i}`;
                             new Traits({
                                 target: prop,
                                 props: {
@@ -534,6 +551,7 @@
             });
             targets.push(rule);
         }
+        for (const el of targets) tagBlock(el, item);
         return targets.filter((el) => el.hasChildNodes());
     };
     $: maxHeight =

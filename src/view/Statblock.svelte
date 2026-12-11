@@ -114,48 +114,61 @@
     const iconsEl = (node: HTMLElement) => {
         new ExtraButtonComponent(node).setIcon("vertical-three-dots");
     };
-    const menu = new Menu();
-    menu.addItem((item) =>
-        item
-            .setIcon("save")
-            .setTitle(kind == "item" ? "Save to Itemary" : "Save to Bestiary")
-            .setDisabled(!canSave)
-            .onClick(() => dispatch("save"))
-    );
-    menu.addItem((item) => {
-        item.setTitle("Copy YAML")
-            .setIcon("code")
-            .onClick(async () => {
-                try {
-                    await navigator.clipboard.writeText(stringifyYaml(source));
-                    new Notice(
-                        `${kind == "item" ? "Item" : "Creature"} YAML copied to clipboard`
-                    );
-                } catch (e: unknown) {
-                    new Notice(
-                        `There was an issue copying the yaml:\n\n${(e as Error).message}`
-                    );
-                }
-            });
-    });
-    menu.addItem((item) =>
-        item
-            .setIcon("image-down")
-            .setTitle("Export as PNG")
-            .onClick(() => dispatch("export"))
-    );
-    if (canDice)
+    /** Built on every click, so items registered by other plugins after load appear. */
+    const buildMenu = () => {
+        const menu = new Menu();
         menu.addItem((item) =>
             item
-                .setIcon("reset")
-                .setTitle("Reset Dice")
-                .onClick(() => {
-                    reset.set(true);
-                    reset.set(false);
-                })
+                .setIcon("save")
+                .setTitle(kind == "item" ? "Save to Itemary" : "Save to Bestiary")
+                .setDisabled(!canSave)
+                .onClick(() => dispatch("save"))
         );
+        menu.addItem((item) => {
+            item.setTitle("Copy YAML")
+                .setIcon("code")
+                .onClick(async () => {
+                    try {
+                        await navigator.clipboard.writeText(stringifyYaml(source));
+                        new Notice(
+                            `${kind == "item" ? "Item" : "Creature"} YAML copied to clipboard`
+                        );
+                    } catch (e: unknown) {
+                        new Notice(
+                            `There was an issue copying the yaml:\n\n${(e as Error).message}`
+                        );
+                    }
+                });
+        });
+        menu.addItem((item) =>
+            item
+                .setIcon("image-down")
+                .setTitle("Export as PNG")
+                .onClick(() => dispatch("export"))
+        );
+        if (canDice)
+            menu.addItem((item) =>
+                item
+                    .setIcon("reset")
+                    .setTitle("Reset Dice")
+                    .onClick(() => {
+                        reset.set(true);
+                        reset.set(false);
+                    })
+            );
+        plugin.api.addRegisteredMenuItems(menu, {
+            kind,
+            name: source.name ?? "",
+            source,
+            layout,
+            sourcePath: context,
+            params: renderer.params ?? {},
+            containerEl: renderer.containerEl
+        });
+        return menu;
+    };
     const showMenu = (evt: MouseEvent) => {
-        menu.showAtMouseEvent(evt);
+        buildMenu().showAtMouseEvent(evt);
     };
 
 
