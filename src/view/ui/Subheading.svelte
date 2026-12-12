@@ -1,9 +1,12 @@
 <script lang="ts">
+    import { getSourceNames, sourceArgs } from "./code";
     import type { Monster } from "index";
     import { Notice } from "obsidian";
     import type { SubHeadingItem } from "src/layouts/layout.types";
     import { stringify } from "../../util/util";
     import TextContent from "./TextContent.svelte";
+    // Names of the rendered object in layout code.
+    const names = getSourceNames();
 
     export let monster: Monster;
     export let item: SubHeadingItem;
@@ -21,8 +24,8 @@
         const frame = document.body.createEl("iframe");
         try {
             const funct = (frame.contentWindow as any).Function;
-            const func = new funct("monster", item.callback);
-            const result = func.call(undefined, monster);
+            const func = new funct(...names, item.callback);
+            const result = func.call(undefined, ...sourceArgs(names, monster));
             if (result != null) text = `${result}`;
         } catch (e) {
             new Notice(

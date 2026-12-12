@@ -16,12 +16,16 @@
     import { setContext } from "./context";
     import Appearance from "./appearance/Appearance.svelte";
     import Previewer from "./previewer/Previewer.svelte";
+    import type { EditLayoutOptions } from "./context";
 
     export let layout: Layout;
     export let plugin: StatBlockPlugin;
+    /** For layouts that another plugin stores (see `api.editLayout`). */
+    export let options: EditLayoutOptions = {};
     const store = writable<Layout>(layout);
     setContext("plugin", plugin);
     setContext("layout", store);
+    setContext("options", options);
     let previewed = "";
 
     const SettingsSections = [
