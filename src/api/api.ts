@@ -50,11 +50,21 @@ export interface StatblockRenderContext {
     /** Element the block is rendered into. Stays the same across re-renders. */
     containerEl: HTMLElement;
     /**
-     * Re-renders with changed frontmatter keys of the creature, without
-     * saving (`undefined` deletes a key); `null` shows it as defined again.
-     * Statblocks of bestiary creatures only.
+     * Re-renders with changed keys without saving (`undefined` deletes a
+     * key); `null` shows it as defined again. `changes` apply to the
+     * bestiary creature, `paramChanges` to the code block's parameters.
+     * Statblocks only.
      */
-    preview?: (changes: Record<string, unknown> | null) => Promise<void>;
+    preview?: (
+        changes: Record<string, unknown> | null,
+        paramChanges?: Record<string, unknown> | null
+    ) => Promise<void>;
+    /**
+     * Lines of the code block in the note at `sourcePath` (`lineStart` is
+     * the opening fence, `lineEnd` the closing one), or null if unknown.
+     * Ask when needed: the lines move when the note changes.
+     */
+    getSection?: () => { lineStart: number; lineEnd: number } | null;
     /**
      * Shows layout blocks without data as placeholders (elements with the
      * class `statblock-empty`), e.g. so an editor can offer them. Statblocks

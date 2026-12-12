@@ -131,8 +131,10 @@
         containerEl: renderer.containerEl,
         preview:
             "preview" in renderer
-                ? (changes) => (renderer as StatBlockRenderer).preview(changes)
+                ? (changes, paramChanges) =>
+                      (renderer as StatBlockRenderer).preview(changes, paramChanges)
                 : undefined,
+        getSection: () => renderer.getSection(),
         setShowEmpty:
             "setShowEmpty" in renderer
                 ? (show) => (renderer as StatBlockRenderer).setShowEmpty(show)

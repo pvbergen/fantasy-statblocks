@@ -5,8 +5,7 @@ import {
     TFile,
     getFrontMatterInfo,
     parseYaml,
-    stringifyYaml
-} from "obsidian";
+    stringifyYaml, type MarkdownSectionInformation } from "obsidian";
 import { Layout5e } from "src/layouts/basic 5e/basic5e";
 import { MarkdownRenderChild } from "obsidian";
 import type { Monster, StatblockParameters, Trait } from "../../index";
@@ -35,6 +34,8 @@ type RendererParameters = {
     plugin: StatBlockPlugin;
     context?: string;
     layout?: Layout;
+    /** Where the code block is in its note (from the Markdown post processor). */
+    section?: () => MarkdownSectionInformation | null;
 } & (
     | {
           monster: Monster;
@@ -387,20 +388,41 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
     $ui!: Statblock;
 
     /**
-     * Shows the creature with changed frontmatter keys without saving them
-     * (`undefined` deletes a key), or as defined again with `null`. Only for
-     * creatures from the bestiary (code block `creature`/`monster`).
+     * Lines of the code block in its note (`lineStart` is the opening
+     * fence), or null if unknown (e.g. not rendered from a code block).
      */
-    async preview(changes: Record<string, unknown> | null) {
-        const name = this.params.creature ?? this.params.monster;
+    getSection(): { lineStart: number; lineEnd: number } | null {
+        const info = this.rendererParameters.section?.();
+        return info ? { lineStart: info.lineStart, lineEnd: info.lineEnd } : null;
+    }
+
+    /** Code block parameters as written, kept while previewing changes to them. */
+    #definedParams: Partial<StatblockParameters> | null = null;
+
+    /**
+     * Shows the creature with changed keys without saving them (`undefined`
+     * deletes a key), or as defined again with `null`. `changes` apply to
+     * the creature in the bestiary (code block `creature`/`monster`),
+     * `paramChanges` to the code block's own parameters.
+     */
+    async preview(
+        changes: Record<string, unknown> | null,
+        paramChanges: Record<string, unknown> | null = null
+    ) {
+        if (!this.$ui) return;
+        this.#definedParams ??= fastCopy(this.params ?? {});
+        const apply = (target: Record<string, unknown>, from: Record<string, unknown> | null) => {
+            for (const [key, value] of Object.entries(from ?? {})) {
+                if (value === undefined) delete target[key];
+                else target[key] = fastCopy(value);
+            }
+            return target;
+        };
+        const params = apply(fastCopy(this.#definedParams), paramChanges) as Partial<StatblockParameters>;
+        const name = params.creature ?? params.monster;
         const defined = name ? Bestiary.get(name) : null;
-        if (!defined || !this.$ui) return;
-        const creature: Record<string, unknown> = fastCopy(defined);
-        for (const [key, value] of Object.entries(changes ?? {})) {
-            if (value === undefined) delete creature[key];
-            else creature[key] = fastCopy(value);
-        }
-        this.monster = creature as Monster;
+        this.params = params;
+        this.monster = apply(fastCopy(defined ?? {}), changes) as Monster;
         this.monster = await this.build();
         this.$ui.$set({ source: this.monster });
     }
