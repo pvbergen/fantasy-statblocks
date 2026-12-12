@@ -544,7 +544,8 @@ export default class StatBlockPlugin extends Plugin {
                 container: el,
                 plugin: this,
                 params,
-                context: ctx.sourcePath
+                context: ctx.sourcePath,
+                section: () => ctx.getSectionInfo(el)
             });
 
             ctx.addChild(statblock);

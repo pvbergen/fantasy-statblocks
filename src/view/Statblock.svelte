@@ -18,6 +18,8 @@
     } from "svelte";
     import { type Writable, writable } from "svelte/store";
     import type StatBlockRenderer from "./statblock";
+    import type { StatblockRenderContext } from "src/api/api";
+    import { SOURCE_NAMES, sourceNames as withMonster } from "./ui/code";
 
     import Bar from "./ui/Bar.svelte";
     import ColumnContainer from "./ui/ColumnContainer.svelte";
@@ -33,6 +35,17 @@
     export let layout: Layout;
     export let canSave: boolean = true;
     export let icons = true;
+    /** Show blocks without data as placeholders (see ColumnContainer). */
+    export let showEmpty = false;
+    /** What is rendered, as told to other plugins (e.g. "monster", "item"). */
+    export let kind = "monster";
+    /** More names for the rendered object in layout code, besides `monster`. */
+    export let sourceNames: string[] = [];
+    /** More CSS classes of the statblock element. */
+    export let cssClasses: string[] = [];
+    /** Finds layouts of nested layout blocks by id. */
+    export let findLayout: (id: string) => Layout | null = (id) =>
+        plugin.manager.getLayout(id);
 
     const monsterStore = writable(monster);
     $: $monsterStore = monster;
@@ -63,6 +76,8 @@
     setContext<boolean>("render", canRender);
     setContext<StatBlockRenderer>("renderer", renderer);
     setContext<Layout>("layout", layout);
+    setContext<string[]>(SOURCE_NAMES, withMonster(sourceNames));
+    setContext<(id: string) => Layout | null>("findLayout", findLayout);
 
     const reset = writable<boolean>(false);
     setContext<Writable<boolean>>("reset", reset);
@@ -93,58 +108,83 @@
     );
     const observer = new ResizeObserver(onResize);
 
+    let removed: (() => void) | null = null;
     onMount(() => {
         onResize();
         observer.observe(container);
+        removed = plugin.api.notifyRendered(renderContext());
     });
 
     onDestroy(() => {
         observer.disconnect();
+        removed?.();
     });
 
     const iconsEl = (node: HTMLElement) => {
         new ExtraButtonComponent(node).setIcon("vertical-three-dots");
     };
-    const menu = new Menu();
-    menu.addItem((item) =>
-        item
-            .setIcon("save")
-            .setTitle("Save to Bestiary")
-            .setDisabled(!canSave)
-            .onClick(() => dispatch("save"))
-    );
-    menu.addItem((item) => {
-        item.setTitle("Copy YAML")
-            .setIcon("code")
-            .onClick(async () => {
-                try {
-                    await navigator.clipboard.writeText(stringifyYaml(monster));
-                    new Notice("Creature YAML copied to clipboard");
-                } catch (e: unknown) {
-                    new Notice(
-                        `There was an issue copying the yaml:\n\n${(e as Error).message}`
-                    );
-                }
-            });
+    /** What other plugins get to know about this block (see API). */
+    const renderContext = (): StatblockRenderContext => ({
+        kind,
+        name: monster.name ?? "",
+        source: monster,
+        layout,
+        sourcePath: context,
+        params: renderer.params ?? {},
+        containerEl: renderer.containerEl,
+        preview: (changes, paramChanges) =>
+            renderer.preview(changes, paramChanges),
+        getSection: () => renderer.getSection(),
+        setShowEmpty: (show) => renderer.setShowEmpty(show)
     });
-    menu.addItem((item) =>
-        item
-            .setIcon("image-down")
-            .setTitle("Export as PNG")
-            .onClick(() => dispatch("export"))
-    );
-    if (canDice)
+
+    /** Built on every click, so items registered by other plugins after load appear. */
+    const buildMenu = () => {
+        const menu = new Menu();
         menu.addItem((item) =>
             item
-                .setIcon("reset")
-                .setTitle("Reset Dice")
-                .onClick(() => {
-                    reset.set(true);
-                    reset.set(false);
-                })
+                .setIcon("save")
+                .setTitle("Save to Bestiary")
+                .setDisabled(!canSave)
+                .onClick(() => dispatch("save"))
         );
+        menu.addItem((item) => {
+            item.setTitle("Copy YAML")
+                .setIcon("code")
+                .onClick(async () => {
+                    try {
+                        await navigator.clipboard.writeText(
+                            stringifyYaml(monster)
+                        );
+                        new Notice("YAML copied to clipboard");
+                    } catch (e: unknown) {
+                        new Notice(
+                            `There was an issue copying the yaml:\n\n${(e as Error).message}`
+                        );
+                    }
+                });
+        });
+        menu.addItem((item) =>
+            item
+                .setIcon("image-down")
+                .setTitle("Export as PNG")
+                .onClick(() => dispatch("export"))
+        );
+        if (canDice)
+            menu.addItem((item) =>
+                item
+                    .setIcon("reset")
+                    .setTitle("Reset Dice")
+                    .onClick(() => {
+                        reset.set(true);
+                        reset.set(false);
+                    })
+            );
+        plugin.api.addRegisteredMenuItems(menu, renderContext());
+        return menu;
+    };
     const showMenu = (evt: MouseEvent) => {
-        menu.showAtMouseEvent(evt);
+        buildMenu().showAtMouseEvent(evt);
     };
 
 
@@ -154,9 +194,7 @@
         const classes: string[] = [];
         for (const block of blocks) {
             if (block.type == "layout") {
-                const layout = plugin.manager
-                    .getAllLayouts()
-                    .find((l) => l.id == block.layout);
+                const layout = findLayout(block.layout);
                 if (layout) {
                     classes.push(slugifyLayoutForCss(layout.name));
                 }
@@ -168,7 +206,12 @@
         return classes;
     };
 
-    $: classes = [name, layoutName, ...getNestedLayouts(statblock)].filter(
+    $: classes = [
+        name,
+        layoutName,
+        ...getNestedLayouts(statblock),
+        ...cssClasses
+    ].filter(
         (n) => n?.length
     );
 </script>
@@ -192,13 +235,14 @@
                             {classes}
                             {layout}
                             {plugin}
+                            {showEmpty}
                             on:save
                             on:export
                         />
                     {/key}
                     <Bar />
                 {:else}
-                    <span>Invalid monster.</span>
+                    <span>Invalid {kind}.</span>
                 {/if}
             {/key}
         </div>
