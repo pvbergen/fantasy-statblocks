@@ -5,8 +5,7 @@ import {
     TFile,
     getFrontMatterInfo,
     parseYaml,
-    stringifyYaml
-} from "obsidian";
+    stringifyYaml, type MarkdownSectionInformation } from "obsidian";
 
 import { MarkdownRenderChild } from "obsidian";
 import type { Item, ItemblockParameters, Trait } from "../../index";
@@ -36,6 +35,8 @@ type RendererParameters = {
     plugin: StatBlockPlugin;
     context?: string;
     layout?: Layout;
+    /** Where the code block is in its note (from the Markdown post processor). */
+    section?: () => MarkdownSectionInformation | null;
 } & (
     | {
           item: Item;
@@ -371,6 +372,19 @@ export default class ItemBlockRenderer extends MarkdownRenderChild {
     }
 
     $ui!: Statblock;
+
+    /**
+     * Lines of the code block in its note (`lineStart` is the opening
+     * fence), or null if unknown (e.g. not rendered from a code block).
+     */
+    getSection(): { lineStart: number; lineEnd: number } | null {
+        const info = this.rendererParameters.section?.();
+        return info ? { lineStart: info.lineStart, lineEnd: info.lineEnd } : null;
+    }
+    onunload() {
+        // Lets the component clean up (resize observer, render callbacks).
+        this.$ui?.$destroy();
+    }
     async init() {
         this.containerEl.empty();
         this.item = (await this.build()) as Item;

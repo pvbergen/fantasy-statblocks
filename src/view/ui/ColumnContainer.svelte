@@ -34,6 +34,11 @@
     export const targets: HTMLElement[] = [];
 
     export let plugin: StatBlockPlugin;
+    /**
+     * Render blocks without data as placeholders (`.statblock-empty`), e.g.
+     * for an editor; set through the render context's `setShowEmpty`.
+     */
+    export let showEmpty = false;
 
     const store = getSourceStore();
     const sourceVariable = getSourceVariable();
@@ -88,7 +93,7 @@
         item: StatblockItem,
         params: ContainerAndClasses = {}
     ) => {
-        return params.container
+        const div = params.container
             ? params.container.createDiv(
                   `statblock-item-container ${slugify(item.type)}-container ${(
                       params.classes ?? []
@@ -99,16 +104,62 @@
                       params.classes ?? []
                   ).join(" ")}`
               );
+        tagBlock(div, item);
+        return div;
+    };
+
+    /**
+     * Marks an element with the id of the layout block it renders, so other
+     * plugins (e.g. an editor) can map rendered elements back to the layout.
+     * Nested blocks are tagged first and keep their own id.
+     */
+    const tagBlock = (el: HTMLElement, item: StatblockItem) => {
+        if (el && !el.dataset.statblockBlock) {
+            el.dataset.statblockBlock = item.id;
+            el.dataset.statblockBlockType = item.type;
+        }
+    };
+
+    /** Placeholder for a block without data (only with `showEmpty`). */
+    const placeholderFor = (
+        item: StatblockItem,
+        target: HTMLElement
+    ): HTMLElement[] => {
+        const props = "properties" in item ? (item.properties ?? []) : [];
+        const words = (name: string) =>
+            name
+                .replace(/([a-z])([A-Z])/g, "$1 $2")
+                .replace(/[_-]+/g, " ")
+                .toLowerCase();
+        const label =
+            ("heading" in item && item.heading?.trim()) ||
+            ("display" in item && item.display?.trim()) ||
+            (props.length ? props.map(words).join(", ") : item.type).replace(
+                /^\w/,
+                (c: string) => c.toUpperCase()
+            );
+        target.addClass("statblock-empty");
+        const line = target.createDiv("statblock-empty-placeholder");
+        line.createSpan({ cls: "property-name", text: label });
+        line.createSpan({ cls: "statblock-empty-value", text: " —" });
+        return [target];
     };
 
     const getElementForStatblockItem = (
         item: StatblockItem,
         params: ContainerAndClasses = {}
     ): HTMLElement[] => {
-        if (!checkConditioned(item)) {
-            return [];
-        }
         const { container, classes } = params;
+        if (!checkConditioned(item)) {
+            if (!showEmpty) return [];
+            // Containers render their children, which show placeholders.
+            if (!("nested" in item) && item.type != "ifelse") {
+                return placeholderFor(
+                    item,
+                    createDivForStatblockItem(item, { container, classes })
+                );
+            }
+        }
         const targets: HTMLElement[] = [];
         const target = createDivForStatblockItem(item, { container, classes });
         context.set("item", item);
@@ -309,7 +360,9 @@
                     item.properties[0]
                 ] as Spell[];
 
-                if (!Array.isArray(blocks) || !blocks.length) return [];
+                if (!Array.isArray(blocks) || !blocks.length) {
+                    return showEmpty ? placeholderFor(item, target) : [];
+                }
                 let spellBlocks: Array<SpellBlock> = blocks.reduce<
                     SpellBlock[]
                 >((acc, current) => {
@@ -437,7 +490,9 @@
             }
             case "traits": {
                 const blocks: Trait[] = source[item.properties[0]] as Trait[];
-                if (!Array.isArray(blocks) || !blocks.length) return [];
+                if (!Array.isArray(blocks) || !blocks.length) {
+                    return showEmpty ? placeholderFor(item, target) : [];
+                }
 
                 const firstElement = createDivForStatblockItem(item, {
                     container: target
@@ -478,10 +533,12 @@
                 }
                 try {
                     if (blocks.length > 0) {
+                        const firstProp = firstElement.createDiv(
+                            `statblock-item-container statblock-trait-prop`
+                        );
+                        firstProp.dataset.statblockTrait = "0";
                         new Traits({
-                            target: firstElement.createDiv(
-                                `statblock-item-container statblock-trait-prop`
-                            ),
+                            target: firstProp,
                             props: {
                                 name: blocks[0].name,
                                 desc: blocks[0].desc,
@@ -499,6 +556,7 @@
                             ).createDiv(
                                 `statblock-item-container statblock-trait-prop`
                             );
+                            prop.dataset.statblockTrait = `${i}`;
                             new Traits({
                                 target: prop,
                                 props: {
@@ -534,6 +592,7 @@
             });
             targets.push(rule);
         }
+        for (const el of targets) tagBlock(el, item);
         return targets.filter((el) => el.hasChildNodes());
     };
     $: maxHeight =

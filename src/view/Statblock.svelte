@@ -18,6 +18,7 @@
     } from "svelte";
     import { type Writable, writable } from "svelte/store";
     import type StatBlockRenderer from "./statblock";
+    import type { StatblockRenderContext } from "src/api/api";
     import type ItemBlockRenderer from "./itemblock";
     import { ITEM_STORE_CONTEXT, type SourceVariable } from "./ui/source";
 
@@ -37,6 +38,8 @@
     export let layout: Layout;
     export let canSave: boolean = true;
     export let icons = true;
+    /** Show blocks without data as placeholders (see ColumnContainer). */
+    export let showEmpty = false;
 
     const sourceStore = writable(source);
     $: $sourceStore = source;
@@ -102,60 +105,89 @@
     );
     const observer = new ResizeObserver(onResize);
 
+    let removed: (() => void) | null = null;
     onMount(() => {
         onResize();
         observer.observe(container);
+        removed = plugin.api.notifyRendered(renderContext());
     });
 
     onDestroy(() => {
         observer.disconnect();
+        removed?.();
     });
 
     const iconsEl = (node: HTMLElement) => {
         new ExtraButtonComponent(node).setIcon("vertical-three-dots");
     };
-    const menu = new Menu();
-    menu.addItem((item) =>
-        item
-            .setIcon("save")
-            .setTitle(kind == "item" ? "Save to Itemary" : "Save to Bestiary")
-            .setDisabled(!canSave)
-            .onClick(() => dispatch("save"))
-    );
-    menu.addItem((item) => {
-        item.setTitle("Copy YAML")
-            .setIcon("code")
-            .onClick(async () => {
-                try {
-                    await navigator.clipboard.writeText(stringifyYaml(source));
-                    new Notice(
-                        `${kind == "item" ? "Item" : "Creature"} YAML copied to clipboard`
-                    );
-                } catch (e: unknown) {
-                    new Notice(
-                        `There was an issue copying the yaml:\n\n${(e as Error).message}`
-                    );
-                }
-            });
+    /** What other plugins get to know about this block (see API). */
+    const renderContext = (): StatblockRenderContext => ({
+        kind,
+        name: source.name ?? "",
+        source,
+        layout,
+        sourcePath: context,
+        params: renderer.params ?? {},
+        containerEl: renderer.containerEl,
+        preview:
+            "preview" in renderer
+                ? (changes, paramChanges) =>
+                      (renderer as StatBlockRenderer).preview(changes, paramChanges)
+                : undefined,
+        getSection: () => renderer.getSection(),
+        setShowEmpty:
+            "setShowEmpty" in renderer
+                ? (show) => (renderer as StatBlockRenderer).setShowEmpty(show)
+                : undefined
     });
-    menu.addItem((item) =>
-        item
-            .setIcon("image-down")
-            .setTitle("Export as PNG")
-            .onClick(() => dispatch("export"))
-    );
-    if (canDice)
+
+    /** Built on every click, so items registered by other plugins after load appear. */
+    const buildMenu = () => {
+        const menu = new Menu();
         menu.addItem((item) =>
             item
-                .setIcon("reset")
-                .setTitle("Reset Dice")
-                .onClick(() => {
-                    reset.set(true);
-                    reset.set(false);
-                })
+                .setIcon("save")
+                .setTitle(kind == "item" ? "Save to Itemary" : "Save to Bestiary")
+                .setDisabled(!canSave)
+                .onClick(() => dispatch("save"))
         );
+        menu.addItem((item) => {
+            item.setTitle("Copy YAML")
+                .setIcon("code")
+                .onClick(async () => {
+                    try {
+                        await navigator.clipboard.writeText(stringifyYaml(source));
+                        new Notice(
+                            `${kind == "item" ? "Item" : "Creature"} YAML copied to clipboard`
+                        );
+                    } catch (e: unknown) {
+                        new Notice(
+                            `There was an issue copying the yaml:\n\n${(e as Error).message}`
+                        );
+                    }
+                });
+        });
+        menu.addItem((item) =>
+            item
+                .setIcon("image-down")
+                .setTitle("Export as PNG")
+                .onClick(() => dispatch("export"))
+        );
+        if (canDice)
+            menu.addItem((item) =>
+                item
+                    .setIcon("reset")
+                    .setTitle("Reset Dice")
+                    .onClick(() => {
+                        reset.set(true);
+                        reset.set(false);
+                    })
+            );
+        plugin.api.addRegisteredMenuItems(menu, renderContext());
+        return menu;
+    };
     const showMenu = (evt: MouseEvent) => {
-        menu.showAtMouseEvent(evt);
+        buildMenu().showAtMouseEvent(evt);
     };
 
 
@@ -205,6 +237,7 @@
                             {classes}
                             {layout}
                             {plugin}
+                            {showEmpty}
                             on:save
                             on:export
                         />
@@ -311,6 +344,9 @@
         --active-saves-line-height: var(--statblock-saves-line-height);
 
         --active-spells-font-style: var(--statblock-spells-font-style);
+        --active-spells-level-font-style: var(
+            --statblock-spells-level-font-style
+        );
 
         --active-subheading-font: var(--statblock-subheading-font);
         --active-subheading-font-color: var(--statblock-subheading-font-color);
