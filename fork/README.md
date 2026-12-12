@@ -14,3 +14,15 @@ This fork carries changes that are proposed upstream but not (yet) merged.
 
 After an upstream release: `git fetch upstream`, rebase the `up/…` branches
 that conflict, then `fork/rebuild-develop.sh --push`.
+
+## Releases
+
+`fork/release.sh` tags `origin/develop` with the next fork version and pushes
+the tag; the workflow "Fork release" builds it and publishes `main.js`,
+`manifest.json` and `styles.css`, so BRAT can install the fork
+(`pvbergen/fantasy-statblocks`).
+
+Fork versions: upstream 4.10.3 → 4.10.301, 4.10.302, … They stay above
+upstream's patch releases, so Obsidian doesn't offer to replace the fork with
+upstream. Once upstream releases a new minor version, rebuild `develop` and
+release again.
