@@ -1040,6 +1040,8 @@ export default class StatblockSettingTab extends PluginSettingTab {
         });
     }
     generateMonsters(containerEl: HTMLDivElement) {
+        // Rebuilt after "Add Creature": the old list would keep its listeners.
+        this.$UI?.$destroy();
         containerEl.empty();
         new Setting(containerEl).setHeading().setName("Bestiary");
         const additionalContainer = containerEl.createDiv(
@@ -1070,7 +1072,7 @@ export default class StatblockSettingTab extends PluginSettingTab {
         });
     }
     override hide() {
-        this.$UI.$destroy();
+        this.$UI?.$destroy();
     }
 }
 
