@@ -349,6 +349,24 @@ export default class ItemBlockRenderer extends MarkdownRenderChild {
         return ret;
     }
 
+    /** The item as passed to the renderer (not from the itemary), if any. */
+    #givenItem: Item | null = null;
+
+    /** The item as defined, before building: from the itemary for code blocks. */
+    #definedItem(): Item {
+        if (this.#givenItem) return copy(this.#givenItem);
+        const name = this.params.item ?? this.params.creature;
+        return Object.assign({}, name ? Itemary.get(name) : undefined) as Item;
+    }
+
+    /** Names whose (re)parsing changes this block: its item, also before it's parsed, and what it extends. */
+    #watchedNames(): string[] {
+        const top = Object.assign({}, this.#definedItem(), this.params);
+        const names = Itemary.getExtensionNames(top, new Set());
+        const ref = this.params.item ?? this.params.creature;
+        return ref ? [ref, ...names] : names;
+    }
+
     setItem(
         params:
             | {
@@ -368,6 +386,7 @@ export default class ItemBlockRenderer extends MarkdownRenderChild {
         } else {
             this.params = {};
             this.item = params.item;
+            this.#givenItem = params.item;
         }
     }
 
@@ -425,19 +444,19 @@ export default class ItemBlockRenderer extends MarkdownRenderChild {
             );
         });
 
-        let extensionNames = Itemary.getExtensionNames(
-            this.item,
-            new Set()
-        );
-        this.plugin.registerEvent(
+        /**
+         * Re-render when this item or one it extends is (re)parsed. Always
+         * rebuild from this block's own item: an ancestor only changes what
+         * it inherits. Registered on the renderer, so it ends with it.
+         */
+        this.registerEvent(
             this.plugin.app.workspace.on(
                 "fantasy-statblocks:itemary:item-added",
-                async (creature) => {
-                    if (extensionNames.includes(creature.name)) {
-                        this.item = copy(creature);
-                        this.item = await this.build();
-                        this.$ui.$set({ source: this.item });
-                    }
+                async (item) => {
+                    if (!this.#watchedNames().includes(item.name)) return;
+                    this.item = this.#definedItem();
+                    this.item = await this.build();
+                    this.$ui.$set({ source: this.item });
                 }
             )
         );

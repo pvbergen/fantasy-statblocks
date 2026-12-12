@@ -363,6 +363,28 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
         return ret;
     }
 
+    /** The creature as passed to the renderer (not from the bestiary), if any. */
+    #givenCreature: Monster | null = null;
+
+    /** The creature as defined, before building: from the bestiary for code blocks. */
+    #definedCreature(): Monster {
+        if (this.#givenCreature) return copy(this.#givenCreature);
+        const name = this.params.monster ?? this.params.creature;
+        return Object.assign({}, name ? Bestiary.get(name) : undefined) as Monster;
+    }
+
+    /**
+     * Names whose (re)parsing changes this statblock: its creature, also if
+     * it isn't in the bestiary yet, and everything it extends.
+     */
+    #watchedNames(): string[] {
+        const defined = this.#definedCreature();
+        const top = Object.assign({}, defined, this.params);
+        const names = Bestiary.getExtensionNames(top, new Set());
+        const ref = this.params.monster ?? this.params.creature;
+        return ref ? [ref, ...names] : names;
+    }
+
     setCreature(
         params:
             | {
@@ -382,6 +404,7 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
         } else {
             this.params = {};
             this.monster = params.monster;
+            this.#givenCreature = params.monster;
         }
     }
 
@@ -486,19 +509,20 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
             );
         });
 
-        let extensionNames = Bestiary.getExtensionNames(
-            this.monster,
-            new Set()
-        );
-        this.plugin.registerEvent(
+        /**
+         * Re-render when this creature or one it extends is (re)parsed, e.g.
+         * during the frontmatter parsing at startup. Always rebuild from this
+         * statblock's own creature: an ancestor only changes what it
+         * inherits. Registered on the renderer, so it ends with it.
+         */
+        this.registerEvent(
             this.plugin.app.workspace.on(
                 "fantasy-statblocks:bestiary:creature-added",
                 async (creature) => {
-                    if (extensionNames.includes(creature.name)) {
-                        this.monster = copy(creature);
-                        this.monster = await this.build();
-                        this.$ui.$set({ source: this.monster });
-                    }
+                    if (!this.#watchedNames().includes(creature.name)) return;
+                    this.monster = this.#definedCreature();
+                    this.monster = await this.build();
+                    this.$ui.$set({ source: this.monster });
                 }
             )
         );
