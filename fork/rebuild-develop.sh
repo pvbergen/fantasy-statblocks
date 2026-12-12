@@ -24,7 +24,7 @@ mapfile -t branches < <(git show origin/fork/tooling:fork/branches.txt | sed 's/
 
 git switch --quiet -C develop-new upstream/main
 for branch in "${branches[@]}"; do
-	if ! git merge --quiet --no-ff --no-edit "origin/$branch" >/dev/null; then
+	if ! git merge --quiet --no-ff -m "Merge $branch" "origin/$branch" >/dev/null; then
 		git merge --abort
 		echo "Conflict merging $branch: rebase it onto upstream/main, push it, run again." >&2
 		exit 1
