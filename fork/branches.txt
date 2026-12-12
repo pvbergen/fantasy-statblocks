@@ -1,0 +1,12 @@
+# Branches merged into `develop`, in this order, on top of upstream/main.
+# Remove a branch once upstream has merged it.
+up/fix-png-export
+up/fix-loaded-after-api
+up/fix-duplicate-layout
+up/fix-import-confirm
+up/fix-settings-lists
+up/fix-statblock-updates
+up/feature-subheading-callback
+up/feature-spell-styles
+up/feature-plugin-api
+fork/tooling
