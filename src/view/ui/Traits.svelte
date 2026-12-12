@@ -1,10 +1,13 @@
 <script lang="ts">
+    import { getSourceNames, sourceArgs } from "./code";
     import type { SpellsItem, TraitsItem } from "src/layouts/layout.types";
     import { slugify } from "src/util/util";
 
     import TextContentHolder from "./TextContentHolder.svelte";
     import type { Monster, Trait } from "index";
     import { Notice } from "obsidian";
+    // Names of the rendered object in layout code.
+    const names = getSourceNames();
 
     export let trait: Trait;
 
@@ -17,8 +20,8 @@
         try {
             const frame = document.body.createEl("iframe");
             const funct = (frame.contentWindow as any).Function;
-            const func = new funct("monster", "property", item.callback);
-            desc = func.call(undefined, monster, trait) ?? desc;
+            const func = new funct(...names, "property", item.callback);
+            desc = func.call(undefined, ...sourceArgs(names, monster), trait) ?? desc;
             document.body.removeChild(frame);
         } catch (e) {
             new Notice(

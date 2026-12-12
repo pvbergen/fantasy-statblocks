@@ -22,6 +22,8 @@
 
     const plugin = getContext("plugin");
     const layout = getContext("layout");
+    /** Set when editing a layout another plugin stores (see EditLayoutOptions). */
+    const options = getContext("options") ?? {};
     const dispatch = createEventDispatcher<{ update: string }>();
 
     const preview = (container: HTMLElement, monster: Monster) => {
@@ -39,8 +41,10 @@
         renderer = new StatBlockRenderer(
             {
                 plugin,
+                ...(options.render ?? {}),
                 container: previewContainer,
                 layout: $layout,
+                layouts: options.layouts,
                 monster
             },
             false
@@ -48,12 +52,13 @@
     });
     const search = (node: HTMLElement) => {
         const search = new SearchComponent(node).setPlaceholder(
-            "Find a creature"
+            options.previewPlaceholder ?? "Find a creature"
         );
         const suggester = new MonsterSuggestionModal(
             plugin.app,
             search,
-            plugin.api.getBestiaryCreatures()
+            (options.previewEntries?.() as Monster[]) ??
+                plugin.api.getBestiaryCreatures()
         );
         suggester.onSelect(async (match) => {
             if (match.item) {
