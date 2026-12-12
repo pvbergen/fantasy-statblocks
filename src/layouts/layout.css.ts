@@ -94,7 +94,13 @@ export const CSSProperties = [
     "traitsNameFontColor",
     "traitsNameFontSize",
     "traitsNameFontWeight",
-    "traitsNameFontStyle"
+    "traitsNameFontStyle",
+
+    /**
+     * Spells
+     */
+    "spellsFontStyle",
+    "spellsLevelFontStyle"
 ] as const;
 export type CSSProperties = (typeof CSSProperties)[number];
 export type LayoutCSSProperties = Record<
@@ -166,7 +172,9 @@ export const DefaultLayoutCSSProperties: LayoutCSSProperties = {
     traitsNameFontColor: "fontColor",
     traitsNameFontSize: "contentFontSize",
     traitsNameFontWeight: "bold",
-    traitsNameFontStyle: "italic"
+    traitsNameFontStyle: "italic",
+    spellsFontStyle: "italic",
+    spellsLevelFontStyle: "normal"
 };
 
 export const ThemeMode = {
@@ -602,6 +610,22 @@ export const CSSPropertyGroups: CSSPropertyGroup[] = [
                 type: CSSPropertyType.Weight,
                 property: "traitsNameFontWeight",
                 name: "Trait name font weight"
+            }
+        ]
+    },
+    {
+        name: "Spells",
+        desc: "",
+        properties: [
+            {
+                type: CSSPropertyType.Style,
+                property: "spellsLevelFontStyle",
+                name: "Spell level font style"
+            },
+            {
+                type: CSSPropertyType.Style,
+                property: "spellsFontStyle",
+                name: "Spells font style"
             }
         ]
     }
