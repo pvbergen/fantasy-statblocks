@@ -464,8 +464,40 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
         this.$ui?.$destroy();
     }
     async init() {
-        this.containerEl.empty();
         this.monster = (await this.build()) as Monster;
+        this.#mount();
+
+        /**
+         * Re-render when this creature or one it extends is (re)parsed, e.g.
+         * during the frontmatter parsing at startup, which usually ends after
+         * the open note was drawn. Always rebuild from this statblock's own
+         * creature: an ancestor only changes what it inherits. Registered on
+         * the renderer, so it ends with it.
+         */
+        this.registerEvent(
+            this.plugin.app.workspace.on(
+                "fantasy-statblocks:bestiary:creature-added",
+                async (creature) => {
+                    if (!this.#watchedNames().includes(creature.name)) return;
+                    const layout = this.layout;
+                    this.monster = this.#definedCreature();
+                    this.setLayout();
+                    this.monster = await this.build();
+                    if (this.layout == layout) {
+                        this.$ui.$set({ source: this.monster });
+                    } else {
+                        // The creature names its own layout.
+                        this.$ui.$destroy();
+                        this.#mount();
+                    }
+                }
+            )
+        );
+    }
+
+    /** Draws the statblock component for the current creature and layout. */
+    #mount() {
+        this.containerEl.empty();
         this.$ui = new Statblock({
             target: this.containerEl,
             props: {
@@ -508,24 +540,6 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
                 this.containerEl.firstElementChild!
             );
         });
-
-        /**
-         * Re-render when this creature or one it extends is (re)parsed, e.g.
-         * during the frontmatter parsing at startup. Always rebuild from this
-         * statblock's own creature: an ancestor only changes what it
-         * inherits. Registered on the renderer, so it ends with it.
-         */
-        this.registerEvent(
-            this.plugin.app.workspace.on(
-                "fantasy-statblocks:bestiary:creature-added",
-                async (creature) => {
-                    if (!this.#watchedNames().includes(creature.name)) return;
-                    this.monster = this.#definedCreature();
-                    this.monster = await this.build();
-                    this.$ui.$set({ source: this.monster });
-                }
-            )
-        );
     }
     transformLinks(monster: Partial<Monster>): Partial<Monster> {
         const built = parseYaml(

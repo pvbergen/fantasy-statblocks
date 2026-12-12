@@ -405,8 +405,39 @@ export default class ItemBlockRenderer extends MarkdownRenderChild {
         this.$ui?.$destroy();
     }
     async init() {
-        this.containerEl.empty();
         this.item = (await this.build()) as Item;
+        this.#mount();
+
+        /**
+         * Re-render when this item or one it extends is (re)parsed, e.g.
+         * during the frontmatter parsing at startup. Always rebuild from this
+         * block's own item: an ancestor only changes what it inherits.
+         * Registered on the renderer, so it ends with it.
+         */
+        this.registerEvent(
+            this.plugin.app.workspace.on(
+                "fantasy-statblocks:itemary:item-added",
+                async (item) => {
+                    if (!this.#watchedNames().includes(item.name)) return;
+                    const layout = this.layout;
+                    this.item = this.#definedItem();
+                    this.setLayout();
+                    this.item = await this.build();
+                    if (this.layout == layout) {
+                        this.$ui.$set({ source: this.item });
+                    } else {
+                        // The item names its own layout.
+                        this.$ui.$destroy();
+                        this.#mount();
+                    }
+                }
+            )
+        );
+    }
+
+    /** Draws the itemblock component for the current item and layout. */
+    #mount() {
+        this.containerEl.empty();
         this.$ui = new Statblock({
             target: this.containerEl,
             props: {
@@ -443,23 +474,6 @@ export default class ItemBlockRenderer extends MarkdownRenderChild {
                 this.containerEl.firstElementChild!
             );
         });
-
-        /**
-         * Re-render when this item or one it extends is (re)parsed. Always
-         * rebuild from this block's own item: an ancestor only changes what
-         * it inherits. Registered on the renderer, so it ends with it.
-         */
-        this.registerEvent(
-            this.plugin.app.workspace.on(
-                "fantasy-statblocks:itemary:item-added",
-                async (item) => {
-                    if (!this.#watchedNames().includes(item.name)) return;
-                    this.item = this.#definedItem();
-                    this.item = await this.build();
-                    this.$ui.$set({ source: this.item });
-                }
-            )
-        );
     }
     transformLinks(item: Partial<Item>): Partial<Item> {
         const built = parseYaml(
