@@ -108,6 +108,8 @@ type SpellsProps = {
 type SubHeadingProps = {
     type: "subheading";
     separator?: string;
+    /** Returns the whole subheading text; the linked properties are joined if it returns nothing. */
+    callback?: string;
 };
 type TableProps = {
     type: "table";

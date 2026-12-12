@@ -1,6 +1,7 @@
 import {
     App,
     ButtonComponent,
+    type MarkdownSectionInformation,
     Modal,
     TFile,
     getFrontMatterInfo,
@@ -29,13 +30,39 @@ import { append } from "src/util/util";
 import { Linkifier } from "src/parser/linkify";
 import { Bestiary } from "src/bestiary/bestiary";
 import copy from "fast-copy";
+import {
+    bestiaryStore,
+    getExtensionNames,
+    getExtensions,
+    type StatblockLayouts,
+    type StatblockStore
+} from "./store";
+
+/** Options of renderers that other plugins can set (see `api.render`). */
+export type RenderOptions = {
+    /** Layout to use, instead of the one the creature or code block names. */
+    layout?: Layout;
+    /** Lines of the code block in its note, if rendered from one. */
+    section?: () => MarkdownSectionInformation | null;
+    /** Where names and `extends` are looked up. The bestiary by default. */
+    store?: StatblockStore;
+    /** Layouts for `layout` keys, nested layout blocks and the default. FS's by default. */
+    layouts?: StatblockLayouts;
+    /** What is rendered, as told to other plugins. "monster" by default. */
+    kind?: string;
+    /** More names for the rendered object in layout code, besides `monster`. */
+    sourceNames?: string[];
+    /** More CSS classes of the statblock element. */
+    cssClasses?: string[];
+    /** Offer "Save to Bestiary". By default for code blocks with a `name`. */
+    canSave?: boolean;
+};
 
 type RendererParameters = {
     container: HTMLElement;
     plugin: StatBlockPlugin;
     context?: string;
-    layout?: Layout;
-} & (
+} & RenderOptions & (
     | {
           monster: Monster;
       }
@@ -65,6 +92,8 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
         this.container = rendererParameters.container;
         this.plugin = rendererParameters.plugin;
         this.context = rendererParameters.context ?? "";
+        this.store =
+            rendererParameters.store ?? bestiaryStore(this.plugin.app.workspace);
 
         this.setCreature(rendererParameters);
 
@@ -72,11 +101,23 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
 
         this.init();
     }
+    /** Where names and `extends` are looked up. */
+    store: StatblockStore;
+
+    get #layouts(): StatblockLayouts {
+        return (
+            this.rendererParameters.layouts ?? {
+                all: () => this.plugin.manager.getAllLayouts(),
+                default: () => this.plugin.manager.getDefaultLayout()
+            }
+        );
+    }
     setLayout() {
+        const layouts = this.#layouts;
         this.layout =
             this.rendererParameters.layout ??
-            this.plugin.manager
-                .getAllLayouts()
+            layouts
+                .all()
                 .find(
                     (layout) =>
                         layout.name ==
@@ -84,10 +125,10 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
                         layout.name ==
                             (this.params.statblock ?? this.monster.statblock)
                 ) ??
-            this.plugin.manager.getDefaultLayout();
+            layouts.default();
     }
     get canSave() {
-        return "name" in this.params;
+        return this.rendererParameters.canSave ?? "name" in this.params;
     }
 
     async build(): Promise<Monster> {
@@ -134,7 +175,7 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
             }
         }
 
-        const extensions = Bestiary.getExtensions(built, new Set());
+        const extensions = getExtensions(this.store, built);
         /**
          * At this point, the built creature has been fully resolved from all
          * extensions and in-memory creature definitions.
@@ -362,6 +403,27 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
         return ret;
     }
 
+    /** The creature as passed to the renderer (not from the bestiary), if any. */
+    #givenCreature: Monster | null = null;
+
+    /** The creature as defined, before building: from the bestiary for code blocks. */
+    #definedCreature(): Monster {
+        if (this.#givenCreature) return copy(this.#givenCreature);
+        const name = this.params.monster ?? this.params.creature;
+        return Object.assign({}, name ? this.store.get(name) : undefined) as Monster;
+    }
+
+    /**
+     * Names whose (re)parsing changes this statblock: its creature, also if
+     * it isn't in the bestiary yet, and everything it extends.
+     */
+    #watchedNames(): string[] {
+        const top = Object.assign({}, this.#definedCreature(), this.params);
+        const names = getExtensionNames(this.store, top);
+        const ref = this.params.monster ?? this.params.creature;
+        return ref ? [ref, ...names] : names;
+    }
+
     setCreature(
         params:
             | {
@@ -373,21 +435,117 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
     ) {
         if ("params" in params) {
             this.params = params.params;
+            const name = this.params.monster ?? this.params.creature;
             this.monster = Object.assign(
                 {},
-                Bestiary.get(this.params.monster) ??
-                    Bestiary.get(this.params.creature)
-            );
+                name ? this.store.get(name) : undefined
+            ) as Monster;
         } else {
             this.params = {};
             this.monster = params.monster;
+            this.#givenCreature = params.monster;
         }
     }
 
     $ui!: Statblock;
+
+    /**
+     * Lines of the code block in its note (`lineStart` is the opening
+     * fence), or null if unknown (e.g. not rendered from a code block).
+     */
+    getSection(): { lineStart: number; lineEnd: number } | null {
+        const info = this.rendererParameters.section?.();
+        return info ? { lineStart: info.lineStart, lineEnd: info.lineEnd } : null;
+    }
+
+    /** Code block parameters as written, kept while previewing changes to them. */
+    #definedParams: Partial<StatblockParameters> | null = null;
+
+    /**
+     * Shows the creature with changed keys without saving them (`undefined`
+     * deletes a key), or as defined again with `null`. `changes` apply to
+     * the creature as defined (in the store, or as given to the renderer),
+     * `paramChanges` to the code block's own parameters.
+     */
+    async preview(
+        changes: Record<string, unknown> | null,
+        paramChanges: Record<string, unknown> | null = null
+    ) {
+        if (!this.$ui) return;
+        this.#definedParams ??= fastCopy(this.params ?? {});
+        const apply = (
+            target: Record<string, unknown>,
+            from: Record<string, unknown> | null
+        ) => {
+            for (const [key, value] of Object.entries(from ?? {})) {
+                if (value === undefined) delete target[key];
+                else target[key] = fastCopy(value);
+            }
+            return target;
+        };
+        this.params = apply(
+            fastCopy(this.#definedParams),
+            paramChanges
+        ) as Partial<StatblockParameters>;
+        this.monster = apply(
+            this.#definedCreature() as Record<string, unknown>,
+            changes
+        ) as Monster;
+        this.monster = await this.build();
+        this.$ui.$set({ monster: this.monster });
+    }
+
+    /** Placeholders for blocks without data, e.g. while editing. */
+    showEmpty = false;
+    setShowEmpty(show: boolean) {
+        if (this.showEmpty == show) return;
+        this.showEmpty = show;
+        // A new object re-renders the blocks.
+        this.$ui?.$set({ showEmpty: show, monster: { ...this.monster } });
+    }
+
+    onunload() {
+        // Lets the component clean up (resize observer, render callbacks).
+        this.$ui?.$destroy();
+    }
+
+    /** Listening for changes in the store (once, init runs again in previews). */
+    #watching = false;
+
     async init() {
-        this.containerEl.empty();
         this.monster = (await this.build()) as Monster;
+        this.#mount();
+
+        /**
+         * Re-render when this creature or one it extends is (re)parsed, e.g.
+         * during the frontmatter parsing at startup, which usually ends after
+         * the open note was drawn. Always rebuild from this statblock's own
+         * creature: an ancestor only changes what it inherits. Registered on
+         * the renderer, so it ends with it.
+         */
+        if (this.#watching) return;
+        this.#watching = true;
+        const stop = this.store.onChange?.(async (creature) => {
+            if (!creature.name) return;
+            if (!this.#watchedNames().includes(creature.name)) return;
+            const layout = this.layout;
+            this.monster = this.#definedCreature();
+            this.setLayout();
+            this.monster = await this.build();
+            if (this.layout == layout) {
+                this.$ui.$set({ monster: this.monster });
+            } else {
+                // The creature names its own layout.
+                this.$ui.$destroy();
+                this.#mount();
+            }
+        });
+        if (stop) this.register(stop);
+    }
+
+    /** Draws the statblock component for the current creature and layout. */
+    #mount() {
+        this.containerEl.empty();
         this.$ui = new Statblock({
             target: this.containerEl,
             props: {
@@ -398,9 +556,20 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
                 plugin: this.plugin,
                 renderer: this,
                 canSave: this.canSave,
-                icons: this.icons ?? true
+                icons: this.icons ?? true,
+                showEmpty: this.showEmpty,
+                kind: this.rendererParameters.kind ?? "monster",
+                sourceNames: this.rendererParameters.sourceNames ?? [],
+                cssClasses: this.rendererParameters.cssClasses ?? [],
+                findLayout: (id: string) =>
+                    this.#layouts.all().find((l) => l.id == id) ?? null
             }
         });
+        // Render callbacks run while the component is created (onMount) and
+        // may turn on placeholders before this.$ui is set.
+        if (this.showEmpty) {
+            this.$ui.$set({ showEmpty: true, monster: { ...this.monster } });
+        }
         this.$ui.$on("save", async () => {
             if (
                 Bestiary.hasCreature(this.monster.name) &&
@@ -424,22 +593,6 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
             );
         });
 
-        let extensionNames = Bestiary.getExtensionNames(
-            this.monster,
-            new Set()
-        );
-        this.plugin.registerEvent(
-            this.plugin.app.workspace.on(
-                "fantasy-statblocks:bestiary:creature-added",
-                async (creature) => {
-                    if (extensionNames.includes(creature.name)) {
-                        this.monster = copy(creature);
-                        this.monster = await this.build();
-                        this.$ui.$set({ monster: this.monster });
-                    }
-                }
-            )
-        );
     }
     transformLinks(monster: Partial<Monster>): Partial<Monster> {
         const built = parseYaml(

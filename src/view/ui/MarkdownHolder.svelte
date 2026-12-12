@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSourceNames, sourceArgs } from "./code";
     import { MarkdownRenderer, Notice } from "obsidian";
     import type { Layout, MarkdownableItem } from "src/layouts/layout.types";
     import type StatBlockPlugin from "src/main";
@@ -10,6 +11,8 @@
     import { parseForDice } from "src/parser/dice-parsing";
     import type { Writable } from "svelte/store";
     import { stringify } from "src/util/util";
+    // Names of the rendered object in layout code.
+    const names = getSourceNames();
 
     export let property: string;
 
@@ -39,7 +42,7 @@
         ) {
             split = [{ text: monster[item.diceProperty] as string }];
         } else {
-            const parsed = parseForDice(layout, stringify(property), monster);
+            const parsed = parseForDice(layout, stringify(property), monster, names);
             if (Array.isArray(parsed)) {
                 split = parsed;
             } else {
@@ -51,8 +54,8 @@
         try {
             const frame = document.body.createEl("iframe");
             const funct = (frame.contentWindow as any).Function;
-            const func = new funct("monster", "property", item.diceCallback);
-            const parsed = func.call(undefined, monster, property) ?? property;
+            const func = new funct(...names, "property", item.diceCallback);
+            const parsed = func.call(undefined, ...sourceArgs(names, monster), property) ?? property;
             document.body.removeChild(frame);
             if (Array.isArray(parsed)) {
                 split = parsed;

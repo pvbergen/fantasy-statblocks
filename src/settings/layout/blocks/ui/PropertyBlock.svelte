@@ -8,6 +8,7 @@
     } from "src/layouts/layout.types";
     import type StatBlockPlugin from "src/main";
     import { setNodeIcon } from "src/util";
+    import { getContext } from "../../context";
 
     export let block: Exclude<
         StatblockItem,
@@ -28,8 +29,12 @@
         return text[0].toUpperCase() + text.slice(1).toLowerCase();
     };
 
+    const layouts = getContext("options")?.layouts;
     const getLayoutName = (id: string) => {
-        return plugin.manager.getLayout(id)?.name ?? "No layout selected";
+        const layout = layouts
+            ? layouts.all().find((l) => l.id == id)
+            : plugin.manager.getLayout(id);
+        return layout?.name ?? "No layout selected";
     };
 </script>
 

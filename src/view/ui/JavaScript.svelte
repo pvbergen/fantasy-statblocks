@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSourceNames, sourceArgs } from "./code";
     import type { Monster } from "index";
     import { Notice } from "obsidian";
     import type { JavaScriptItem } from "src/layouts/layout.types";
@@ -6,6 +7,8 @@
 
     import { getContext } from "svelte";
     import type { Writable } from "svelte/store";
+    // Names of the rendered object in layout code.
+    const names = getSourceNames();
 
     export let block: JavaScriptItem;
 
@@ -17,8 +20,8 @@
     const render = (div: HTMLElement) => {
         if (block.code) {
             try {
-                const func = new Function("monster", "property", block.code);
-                const htmlElement = func.call(undefined, monster, plugin);
+                const func = new Function(...names, "property", block.code);
+                const htmlElement = func.call(undefined, ...sourceArgs(names, monster), plugin);
                 if (htmlElement instanceof HTMLElement) {
                     div.appendChild(htmlElement);
                 }
