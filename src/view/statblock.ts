@@ -561,8 +561,13 @@ export default class StatBlockRenderer extends MarkdownRenderChild {
                 kind: this.rendererParameters.kind ?? "monster",
                 sourceNames: this.rendererParameters.sourceNames ?? [],
                 cssClasses: this.rendererParameters.cssClasses ?? [],
+                // FS's own layouts: as before (also finds removed built-ins).
                 findLayout: (id: string) =>
-                    this.#layouts.all().find((l) => l.id == id) ?? null
+                    this.rendererParameters.layouts
+                        ? (this.rendererParameters.layouts
+                              .all()
+                              .find((l) => l.id == id) ?? null)
+                        : this.plugin.manager.getLayout(id)
             }
         });
         // Render callbacks run while the component is created (onMount) and
