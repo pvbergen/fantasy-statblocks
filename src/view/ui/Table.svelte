@@ -1,8 +1,11 @@
 <script lang="ts">
+    import { getSourceNames, sourceArgs } from "./code";
     import type { Monster } from "index";
     import type { TableItem } from "src/layouts/layout.types";
     import { slugify, stringify } from "src/util/util";
     import TextContentHolder from "./TextContentHolder.svelte";
+    // Names of the rendered object in layout code.
+    const names = getSourceNames();
 
     export let monster: Monster;
     export let item: TableItem;
@@ -20,8 +23,8 @@
             const func = item.modifier.contains("return")
                 ? item.modifier
                 : `return ${item.modifier}`;
-            const customMod = new Function("stat", "monster", func);
-            mod = customMod(stat, monster);
+            const customMod = new Function("stat", ...names, func);
+            mod = customMod(stat, ...sourceArgs(names, monster));
         }
         return `${mod >= 0 ? "+" : "-"}${Math.abs(mod)}`;
     }
