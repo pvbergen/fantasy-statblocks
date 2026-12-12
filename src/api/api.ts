@@ -96,6 +96,12 @@ export type StatblockRenderCallback = (
 ) => void | (() => void);
 
 export class API {
+    /**
+     * Version of the API for plugins that build on Fantasy Statblocks
+     * (render context, menu items, onRender, renderStatblock, editLayout,
+     * layout styles). Raised when it changes incompatibly.
+     */
+    readonly pluginApiVersion = 1;
     #plugin: StatBlockPlugin;
     #menuCallbacks: Set<StatblockMenuCallback> = new Set();
     #renderCallbacks: Set<StatblockRenderCallback> = new Set();
