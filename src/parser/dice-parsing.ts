@@ -5,21 +5,24 @@ import type { Monster } from "index";
 export function parseForDice(
     layout: Layout,
     property: string,
-    monster: Monster
+    monster: Monster,
+    /** Names of the rendered object in the parsers (see ui/code.ts). */
+    names: string[] = ["monster"]
 ): ParsedDice[] {
+    const params = names.join(", ");
     const regexes: Map<string, RegExp> = new Map();
     const parsers: Map<string, Function> = new Map();
     const diceParsing = layout.diceParsing ?? getDiceParsingDefaults();
     for (const entry of diceParsing) {
         regexes.set(entry.id, new RegExp(entry.regex));
         let scoped = `
-let anon = (original, matches, monster) => {
+let anon = (original, matches, ${params}) => {
     if (!matches || !matches.length) return original;
     ${entry.parser};
 }
 let result;
 try {
-    result = anon(original, matches, monster);
+    result = anon(original, matches, ${params});
 } catch(e) {
     console.error(e);
     result = original;
@@ -27,7 +30,7 @@ try {
     return result;
 }
         `;
-        const func = new Function("original", "matches", "monster", scoped);
+        const func = new Function("original", "matches", ...names, scoped);
         parsers.set(entry.id, func);
     }
 
@@ -57,7 +60,12 @@ try {
         const regex = regexes.get(id)!;
         const parser = parsers.get(id)!;
         const matches = prop.match(regex);
-        const res = parser.call(undefined, prop, matches, monster);
+        const res = parser.call(
+            undefined,
+            prop,
+            matches,
+            ...names.map(() => monster)
+        );
 
         if (
             !res ||
