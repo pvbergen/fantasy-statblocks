@@ -1,0 +1,43 @@
+# Fork only: builds and publishes a release of `develop` when a fork version
+# tag is pushed (fork/release.sh). Fork versions keep upstream's major and
+# minor and use patch = upstream patch × 100 + n (4.10.3 → 4.10.301, 4.10.302,
+# …), so they stay above upstream's patch releases and Obsidian doesn't offer
+# to "update" the fork back to upstream.
+name: Fork release
+
+on:
+    push:
+        tags:
+            - "[0-9]+.[0-9]+.[0-9][0-9][0-9]*"
+
+permissions:
+    contents: write
+
+jobs:
+    release:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 20
+                  cache: npm
+            - name: Version from the tag
+              run: |
+                  jq --arg v "$GITHUB_REF_NAME" '.version = $v' manifest.json > manifest.tmp
+                  mv manifest.tmp manifest.json
+            - run: npm ci
+            - run: npm run build
+            - name: Create release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  base=$(git show HEAD:manifest.json | jq -r .version)
+                  {
+                      echo "Fantasy Statblocks $base with the changes proposed upstream that aren't merged yet:"
+                      echo
+                      sed 's/#.*//' fork/branches.txt | awk 'NF && $1 != "fork/tooling" { print "- `" $1 "`" }'
+                      echo
+                      echo "Install with BRAT: pvbergen/fantasy-statblocks. Settings and layouts carry over."
+                  } > notes.md
+                  gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --title "$GITHUB_REF_NAME (fork of $base)" --notes-file notes.md

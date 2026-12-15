@@ -1,0 +1,42 @@
+# Fork only: once a day, checks upstream for a new release and for merged
+# fork PRs (fork/check-upstream.sh) and opens an issue per finding, once.
+name: Check upstream
+
+on:
+    schedule:
+        - cron: "17 6 * * *"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    issues: write
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: fork/tooling
+                  fetch-depth: 0
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 20
+            - name: Check
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: fork/check-upstream.sh > findings.json && cat findings.json
+            - name: Open issues
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  jq -c '.[]' findings.json | while read -r finding; do
+                      title=$(jq -r .title <<<"$finding")
+                      # Once per finding: also skip if it was closed already.
+                      if gh issue list --repo "$GITHUB_REPOSITORY" --state all --search "\"$title\" in:title" --json title --jq '.[].title' | grep -qxF "$title"; then
+                          echo "Already reported: $title"
+                          continue
+                      fi
+                      jq -r .body <<<"$finding" > body.md
+                      gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md
+                  done
