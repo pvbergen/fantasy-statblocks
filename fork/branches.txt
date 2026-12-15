@@ -6,7 +6,5 @@ up/fix-duplicate-layout
 up/fix-import-confirm
 up/fix-settings-lists
 up/fix-statblock-updates
-up/feature-subheading-callback
-up/feature-spell-styles
 up/feature-plugin-api
 fork/tooling
